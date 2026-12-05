@@ -54,7 +54,17 @@
    "cash": 1000000,
    "positions": {},
    "cost": {},
-   "pending": [],
+   "pending": [
+    {
+     "id": "1b39edee",
+     "side": "buy",
+     "code": "0050",
+     "shares": 1,
+     "value": null,
+     "note": "測試單，等一下會取消",
+     "placed": "2026-12-06"
+    }
+   ],
    "trades": [],
    "income": [],
    "equity": []
@@ -678,6 +688,6 @@
   "busy": false,
   "message": "已更新到 2026-12-04",
   "error": "",
-  "updated_at": "2026-12-06 07:31"
+  "updated_at": "2026-12-06 07:38"
  }
 }
