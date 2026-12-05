@@ -205,6 +205,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #btnForceAI { margin-bottom: 36px; }
 
 /* ---- static-site additions ---- */
+.ask-ai { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: center; border: 1.5px solid var(--ink); border-radius: 8px; padding: 18px 20px; margin: 8px 0 36px; background: var(--paper-2); }
+.ask-ai h3 { margin: 0 0 .4em; border: 0; padding: 0; }
+.ask-ai p { max-width: 40em; }
+.ask-actions { display: grid; gap: 8px; justify-items: stretch; text-align: center; }
+@media (max-width: 700px) { .ask-ai { grid-template-columns: 1fr; } }
 a.btn { display: inline-block; text-decoration: none; }
 a.linkbtn { text-decoration: underline; }
 .long { margin-bottom: 40px; }

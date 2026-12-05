@@ -448,6 +448,26 @@ function renderQuizScore() {
     <p class="small">玩個 30 題以上再比。如果你和 AI 都在 50% 附近，代表短期漲跌真的很難猜；如果「每題都買」的報酬比你高，代表挑時機反而讓你少賺。</p>`;
 }
 
+// ---------------------------------------------------------------- 給 AI 小老師的帳戶摘要
+function accountSummary() {
+  const A = S.accounts, lines = [`資料日期：結算到 ${S.last_processed}，報價 ${M.fetched}（起始日 ${S.start_date}，每本 100 萬）`];
+  for (const k of ["ai", "me", "bench"]) {
+    const a = A[k];
+    lines.push(`\n【${a.label}】總值 ${money(a.value)} 元（${pct(a.pnl_pct)}），現金 ${money(a.cash)} 元`);
+    for (const p of a.positions) lines.push(`- ${p.name}(${p.code}) ${p.shares} 股，成本 ${p.cost}，現價 ${p.price}，市值 ${money(p.value)}，損益 ${pct(p.pnl_pct)}`);
+    for (const o of a.pending) lines.push(`- 預約單：${SIDE[o.side]} ${o.name} ${o.shares ? o.shares + " 股" : "約 " + o.value + " 元"}${o.note ? "（理由：" + o.note + "）" : ""}`);
+    for (const t of a.trades.slice(0, 5)) if (t.note && k === "me") lines.push(`- 最近交易 ${t.date} ${SIDE[t.side]} ${t.name}，理由：${t.note}`);
+  }
+  const picks = (S.ai.picks || []).filter((p) => p.chosen).map((p) => p.name).join("、");
+  if (picks) lines.push(`\nAI 最近一次選股：${picks}`);
+  return lines.join("\n");
+}
+$("#btnCopyCtx").addEventListener("click", async () => {
+  const text = accountSummary();
+  try { await navigator.clipboard.writeText(text); $("#copyMsg").textContent = "已複製，打開小老師後貼上"; }
+  catch { $("#copyMsg").textContent = "瀏覽器不讓複製，請手動選取"; console.log(text); }
+});
+
 // ---------------------------------------------------------------- 分頁與事件
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
