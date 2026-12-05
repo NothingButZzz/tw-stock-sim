@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+quiz.json
+backtest.png
+_site/
