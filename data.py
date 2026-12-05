@@ -15,6 +15,9 @@ TPE = dt.timezone(dt.timedelta(hours=8))
 @functools.lru_cache(maxsize=None)
 def yahoo_symbol(code: str) -> str:
     """台股代號 -> Yahoo 代號。上市是 .TW，上櫃是 .TWO。"""
+    from config import UNIVERSE, ETFS
+    if code in UNIVERSE or code in ETFS:  # 常用清單都是上市，不用查
+        return code + ".TW"
     for suffix in (".TW", ".TWO"):
         h = yf.Ticker(code + suffix).history(period="5d", auto_adjust=False)
         if not h.empty:

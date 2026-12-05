@@ -2,6 +2,7 @@
 import json
 import math
 import uuid
+import datetime as dt
 from pathlib import Path
 
 import config as C
@@ -38,8 +39,9 @@ class Account:
 
     # ---------- 下單（排隊，下一個交易日開盤成交） ----------
     def queue(self, side, code, shares=None, value=None, note=""):
+        placed = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d")
         self.d["pending"].append({"id": uuid.uuid4().hex[:8], "side": side, "code": code,
-                                  "shares": shares, "value": value, "note": note})
+                                  "shares": shares, "value": value, "note": note, "placed": placed})
 
     # ---------- 成交 ----------
     def fill_pending(self, date: str, open_px: dict):
@@ -48,6 +50,10 @@ class Account:
         orders = sorted(self.d["pending"], key=lambda o: o["side"] != "sell")
         for o in orders:
             px = open_px.get(o["code"])
+            # 只能用「下單之後」那個交易日的開盤價成交（盤中下的單不能用當天早上的開盤價）
+            if o.get("placed") and date <= o["placed"]:
+                keep.append(o)
+                continue
             if px is None or not px > 0:
                 keep.append(o)
                 continue

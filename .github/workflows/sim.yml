@@ -68,7 +68,8 @@ jobs:
           echo "mode=$m" >> "$GITHUB_OUTPUT"
           echo "mode: $m"
 
-      - name: Run
+      - name: Update ledger
+        if: steps.mode.outputs.mode != 'market'
         env:
           TZ: Asia/Taipei
           MODE: ${{ steps.mode.outputs.mode }}
@@ -77,7 +78,10 @@ jobs:
           REPO_OWNER: ${{ github.repository_owner }}
         run: python site_build.py "$MODE"
 
+
       - name: Save ledger
+        id: save
+        if: steps.mode.outputs.mode != 'market'
         env:
           MODE: ${{ steps.mode.outputs.mode }}
         run: |
@@ -98,10 +102,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUM: ${{ github.event.issue.number }}
+          SAVED: ${{ steps.save.outcome }}
         run: |
           [ -f _result.md ] || echo "❌ 處理時發生錯誤，請看 Actions 紀錄。" > _result.md
+          if [ "$SAVED" != "success" ]; then
+            echo "❌ 帳本沒有存檔成功，這張單沒有生效。請再送一次，或看 Actions 紀錄。" > _result.md
+          fi
           gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file _result.md
           gh issue close "$NUM" --repo "$GITHUB_REPOSITORY"
+
+      - name: Build site
+        env:
+          TZ: Asia/Taipei
+        run: python site_build.py site
 
       - uses: actions/upload-pages-artifact@v4
         with:

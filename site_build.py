@@ -1,11 +1,11 @@
 """產生靜態網站（給 GitHub Actions 跑，也可以在自己電腦跑來預覽）。
 
 用法：
-  python site_build.py market   只更新報價、重新產生網站（盤中每 30 分鐘）
-  python site_build.py daily    推進帳本到最新交易日、AI 該選股就選，然後產生網站
+  python site_build.py site     只更新報價、重新產生網站（market 同義）
+  python site_build.py daily    推進帳本到最新交易日、AI 該選股就選（不產生網站）
   python site_build.py order    處理 GitHub issue 送來的下單指令（讀環境變數 ISSUE_*）
   python site_build.py lab      重新計算回測實驗室和猜漲跌題庫（比較久，每月一次）
-預覽：python site_build.py market && python -m http.server -d _site 8050
+預覽：python site_build.py site && python -m http.server -d _site 8050
 """
 import datetime as dt
 import json
@@ -293,14 +293,16 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     mode = sys.argv[1] if len(sys.argv) > 1 else "market"
     engine.reset_busy()
+    # 帳本相關的工作和產生網站分開跑：帳本先存檔（commit），網站失敗也不會弄丟下單
     if mode == "daily":
         engine.update()
     elif mode == "order":
         handle_order()
     elif mode == "lab":
         build_lab()
-    elif mode != "market":
+    elif mode in ("site", "market"):
+        build_site()
+    else:
         sys.exit(f"不認得的模式：{mode}")
     if engine.get_state()["status"].get("error"):
         print("帳本更新錯誤：", engine.get_state()["status"]["error"])
-    build_site()

@@ -392,7 +392,7 @@ function renderClues() {
 
 function answer(choice) {
   const buy = choice === "buy", up = q.ret > 0;
-  const correct = buy === up, aiCorrect = q.ai.buy === up;
+  const correct = buy === up, beat = q.ret > q.bench_ret, aiCorrect = q.ai.buy === beat;
   const z = store.get("quizScore", { played: 0, me: 0, ai: 0, up: 0, my_ret: 0, all_ret: 0 });
   z.played++; z.me += correct; z.ai += aiCorrect; z.up = (z.up || 0) + up; z.my_ret += buy ? q.ret : 0; z.all_ret += q.ret;
   store.set("quizScore", z);
@@ -425,8 +425,9 @@ function answer(choice) {
       ${bull > list.length / 2 ? "整體偏多" : bull < list.length / 2 ? "整體偏空" : "多空各半"}，結果${up ? "上漲" : "下跌"}，
       ${(bull > list.length / 2) === up && bull !== list.length / 2 ? "這次線索是對的。" : "這次線索沒說中。"}
       ${q.base.p_up != null ? `歷史經驗是 ${(q.base.p_up * 100).toFixed(0)}% 會漲。` : ""}</p>
-    <p class="small"><strong>AI 當時的看法：</strong>在 ${q.ai.n} 檔裡排第 ${q.ai.rank} 名，${q.ai.buy ? "偏看好（前半段）" : "偏不看好（後半段）"}，${aiCorrect ? "這次 AI 對了" : "這次 AI 錯了"}。
-      這個 AI 只用出題日以前的資料訓練。</p>
+    <p class="small"><strong>AI 當時的看法：</strong>在 ${q.ai.n} 檔裡排第 ${q.ai.rank} 名，${q.ai.buy ? "認為它會跑贏其他股票（前半段）" : "認為它會輸給其他股票（後半段）"}。
+      結果它${beat ? "跑贏" : "輸給"} 0050，${aiCorrect ? "這次 AI 對了" : "這次 AI 錯了"}。
+      注意 AI 預測的是「贏不贏大盤」，不是單純漲或跌。它只用出題日以前的資料訓練。</p>
     <h3>變化最大的 3 天</h3>
     <table class="ledger"><thead><tr><th>日期</th><th class="r">${esc(q.name)}</th><th class="r">0050</th><th></th></tr></thead><tbody>
       ${q.big_days.map((d) => `<tr><td class="num">${d.date}</td><td class="r num ${sign(d.r)}">${pct(d.r, 1)}</td><td class="r num ${sign(d.m)}">${pct(d.m, 1)}</td>
@@ -441,7 +442,7 @@ function renderQuizScore() {
   $("#quizScore").innerHTML = `<div class="score-grid">
     <div>玩了幾題<span class="num">${z.played}</span></div>
     <div>你的答對率<span class="num">${r(z.me)}</span></div>
-    <div>AI 在同樣題目的答對率<span class="num">${r(z.ai)}</span></div>
+    <div>AI 猜「會不會贏大盤」的答對率<span class="num">${r(z.ai)}</span></div>
     <div>一直猜會漲的答對率<span class="num">${r(z.up || 0)}</span></div>
     <div>你的累積報酬<span class="num ${sign(z.my_ret)}">${pct(z.my_ret, 1)}</span></div>
     <div>每題都買的累積報酬<span class="num ${sign(z.all_ret)}">${pct(z.all_ret, 1)}</span></div></div>
