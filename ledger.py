@@ -1,6 +1,7 @@
 """帳本：記錄現金、持股、每一筆交易，並照台股規則算手續費和稅。"""
 import json
 import math
+import uuid
 from pathlib import Path
 
 import config as C
@@ -37,8 +38,8 @@ class Account:
 
     # ---------- 下單（排隊，下一個交易日開盤成交） ----------
     def queue(self, side, code, shares=None, value=None, note=""):
-        self.d["pending"].append({"side": side, "code": code, "shares": shares,
-                                  "value": value, "note": note})
+        self.d["pending"].append({"id": uuid.uuid4().hex[:8], "side": side, "code": code,
+                                  "shares": shares, "value": value, "note": note})
 
     # ---------- 成交 ----------
     def fill_pending(self, date: str, open_px: dict):

@@ -7,6 +7,7 @@
   - 三個帳戶：AI（模型自己操作）、我（你自己下單）、0050（第一天全部買 0050 放著）
 """
 import datetime as dt
+import re
 import threading
 import traceback
 
@@ -207,10 +208,13 @@ def _ai_decide(st):
 
 # ---------------------------------------------------------------- 手動下單
 def place_order(side, code, shares, note=""):
-    code = code.strip().upper().replace(".TW", "").replace(".TWO", "")
+    code = str(code).strip().upper().replace(".TWO", "").replace(".TW", "")
+    if not re.fullmatch(r"\d{4,6}[A-Z]?", code):
+        raise ValueError(f"股票代號格式不對：{code}")
     shares = int(shares)
-    if side not in ("buy", "sell") or shares <= 0:
+    if side not in ("buy", "sell") or not 0 < shares <= 10_000_000:
         raise ValueError("買賣方向或股數不正確")
+    note = str(note or "")[:300]
     data.yahoo_symbol(code)  # 確認代號存在
     with LOCK:
         st = get_state()
@@ -221,12 +225,14 @@ def place_order(side, code, shares, note=""):
         save_state(st)
 
 
-def cancel_order(idx):
+def cancel_order(order_id):
     with LOCK:
         st = get_state()
-        if st["status"]["busy"]:
-            raise ValueError("帳本正在更新，等幾秒再取消")
-        st["accounts"]["me"]["pending"].pop(int(idx))
+        pend = st["accounts"]["me"]["pending"]
+        keep = [o for o in pend if o.get("id") != order_id]
+        if len(keep) == len(pend):
+            raise ValueError(f"找不到編號 {order_id} 的預約單（可能已經成交或取消了）")
+        st["accounts"]["me"]["pending"] = keep
         save_state(st)
 
 

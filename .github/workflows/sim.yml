@@ -1,0 +1,118 @@
+name: sim
+# 百萬模擬存摺：更新報價、每日結算、處理下單、產生並部署網站
+on:
+  schedule:
+    - cron: "7,37 1-5 * * 1-5"   # 台北 09:07–13:37 盤中，每 30 分鐘更新報價
+    - cron: "17 8 * * 1-5"       # 台北 16:17 每日結算（成交、配息、AI 選股）
+    - cron: "47 10 * * 1-5"      # 台北 18:47 第二次結算（萬一上一次沒跑或資料還沒到）
+    - cron: "23 4 3 * *"         # 每月 3 號：重算回測實驗室與猜漲跌題庫
+  issues:
+    types: [opened]
+  push:
+    branches: [main]
+    paths: ["site/**", "*.py", ".github/workflows/sim.yml"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "market = 只更新報價 / daily = 結算 / lab = 重算回測"
+        default: daily
+        type: choice
+        options: [market, daily, lab]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sim
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # issue 只處理 repo 擁有者開的、標題以 [模擬] 開頭的；其他事件照常跑
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner &&
+       startsWith(github.event.issue.title, '[模擬]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Decide mode
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          case "$EVENT" in
+            issues) m=order ;;
+            push) m=market ;;
+            workflow_dispatch) m="$INPUT_MODE" ;;
+            schedule)
+              case "$SCHEDULE" in
+                "7,37 1-5 * * 1-5") m=market ;;
+                "23 4 3 * *") m=lab ;;
+                *) m=daily ;;
+              esac ;;
+            *) m=market ;;
+          esac
+          echo "mode=$m" >> "$GITHUB_OUTPUT"
+          echo "mode: $m"
+
+      - name: Run
+        env:
+          TZ: Asia/Taipei
+          MODE: ${{ steps.mode.outputs.mode }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: python site_build.py "$MODE"
+
+      - name: Save ledger
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json site_data
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git commit -m "sim: $MODE $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - name: Reply to issue
+        if: github.event_name == 'issues' && always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          [ -f _result.md ] || echo "❌ 處理時發生錯誤，請看 Actions 紀錄。" > _result.md
+          gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file _result.md
+          gh issue close "$NUM" --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>百萬模擬存摺</title>
+<meta name="description" content="虛擬 100 萬，用真實台股價格比較 AI、自己操作與買 0050 放著。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.2.0/chartjs-plugin-zoom.min.js"></script>
 </head>
 <body>
 <header class="strip">
   <div class="wrap strip-in">
     <div class="taiex" id="taiex">加權指數 讀取中…</div>
-    <div class="strip-right">
+    <div class="strip-right small">
       <span id="statusText" class="muted"></span>
-      <button id="btnUpdate" class="btn ghost">更新帳本</button>
+      <a id="linkRefresh" class="linkbtn" target="_blank" rel="noopener">手動更新</a>
     </div>
   </div>
 </header>
@@ -32,15 +35,16 @@
     <div class="hero-chart">
       <div class="chart-head">
         <h2>存摺餘額走勢</h2>
-        <span class="muted small" id="since"></span>
+        <div class="ranges" data-for="equityChart"></div>
       </div>
       <div class="chart-box"><canvas id="equityChart" aria-label="三個帳戶的價值走勢圖"></canvas></div>
       <p class="empty small" id="equityEmpty" hidden>還沒有資料。下一個交易日開盤、預約單成交之後，這裡就會開始畫線。</p>
+      <p class="muted small" id="since"></p>
     </div>
   </section>
 
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="market" aria-selected="true">今天盤勢</button>
+    <button role="tab" data-tab="market" aria-selected="true">盤勢與長期走勢</button>
     <button role="tab" data-tab="ai">AI 在做什麼</button>
     <button role="tab" data-tab="me">我來下單</button>
     <button role="tab" data-tab="lab">回測實驗室</button>
@@ -48,20 +52,30 @@
     <button role="tab" data-tab="learn">新手教學</button>
   </nav>
 
-  <!-- 今天盤勢 -->
+  <!-- 盤勢 -->
   <section class="panel" id="tab-market">
+    <div class="long">
+      <div class="chart-head">
+        <h2 id="longTitle">加權指數 長期走勢</h2>
+        <div class="ranges" data-for="longChart"></div>
+      </div>
+      <p class="muted small">在圖上拖曳可以左右移動，手機用兩指縮放，電腦按住 Ctrl 再滾輪縮放。點下面任何一檔股票就會換成它的走勢。
+        <span id="longNote"></span></p>
+      <div class="chart-box tall-chart"><canvas id="longChart" aria-label="長期走勢圖"></canvas></div>
+      <p class="small muted" id="longStats"></p>
+    </div>
     <div class="split">
       <div>
-        <h2>加權指數</h2>
+        <h2>加權指數 今天</h2>
         <p class="muted small" id="intradayNote"></p>
         <div class="chart-box short"><canvas id="intradayChart" aria-label="加權指數盤中走勢"></canvas></div>
         <h3>漲最多 / 跌最多</h3>
         <div id="movers" class="movers"></div>
       </div>
       <div>
-        <h2>50 檔大型股報價</h2>
-        <p class="muted small">台股習慣：<span class="up">紅色是漲</span>、<span class="down">綠色是跌</span>。Yahoo 報價約延遲 15–20 分鐘。</p>
-        <div class="table-scroll"><table class="ledger" id="quoteTable"></table></div>
+        <h2>報價</h2>
+        <p class="muted small">台股習慣：<span class="up">紅色是漲</span>、<span class="down">綠色是跌</span>。盤中大約每 30 分鐘更新一次（GitHub 排程有時會晚幾分鐘）。</p>
+        <div class="table-scroll tall"><table class="ledger clickable" id="quoteTable"></table></div>
       </div>
     </div>
   </section>
@@ -73,12 +87,12 @@
         <h2>AI 的每一步</h2>
         <p class="muted small" id="aiCadence"></p>
         <ol class="pipeline" id="pipeline"></ol>
-        <button class="btn ghost" id="btnForceAI">現在就讓 AI 重新選股</button>
+        <a class="btn ghost" id="btnForceAI" target="_blank" rel="noopener">現在就讓 AI 重新選股</a>
       </div>
       <div>
         <h2>AI 怎麼看這 50 檔</h2>
-        <p class="muted small">分數越高代表模型越看好未來 20 個交易日會跑贏其他股票。蓋紅章的是被選中的。</p>
-        <div class="table-scroll tall"><table class="ledger" id="scoreTable"></table></div>
+        <p class="muted small">分數越高代表模型越看好未來 20 個交易日會跑贏其他股票。蓋紅章的是被選中的。點股票可以看它的長期走勢。</p>
+        <div class="table-scroll tall"><table class="ledger clickable" id="scoreTable"></table></div>
       </div>
     </div>
     <h2>AI 的持股與交易</h2>
@@ -96,17 +110,20 @@
             <label><input type="radio" name="side" value="sell"><span>賣出</span></label>
           </div>
           <label class="field">股票代號
-            <input name="code" placeholder="例如 2330、0050" autocomplete="off" required>
+            <input name="code" placeholder="例如 2330、0050" autocomplete="off" required pattern="[0-9]{4,6}[A-Za-z]?">
           </label>
           <label class="field">股數
             <input name="shares" type="number" min="1" step="1" placeholder="1 張 = 1000 股，也可以買零股" required>
           </label>
           <label class="field">為什麼買／賣？
-            <textarea name="note" rows="2" placeholder="寫下理由，之後回頭看會學最多。例如：AI 伺服器需求還在成長，季營收連續創新高"></textarea>
+            <textarea name="note" rows="2" maxlength="300" placeholder="寫下理由，之後回頭看會學最多。例如：AI 伺服器需求還在成長，季營收連續創新高"></textarea>
           </label>
           <div class="estimate" id="estimate" aria-live="polite"></div>
-          <button class="btn" type="submit" id="btnOrder">送出預約單</button>
-          <p class="small muted">預約單會在<strong>下一個交易日開盤價</strong>成交，跟 AI 用一樣的規則，誰都不能偷看未來。</p>
+          <button class="btn" type="submit">到 GitHub 送出預約單</button>
+          <div class="howto small">
+            <p><strong>怎麼送出：</strong>按下按鈕會打開 GitHub，內容已經填好，按綠色的 <strong>Create</strong>（或 Submit new issue）就送出了。</p>
+            <p>大約 1–3 分鐘處理完，GitHub 上會回覆結果，這個網站幾分鐘後更新。預約單在<strong>下一個交易日開盤價</strong>成交，跟 AI 用一樣的規則。</p>
+          </div>
           <p class="form-msg" id="orderMsg" role="status"></p>
         </form>
       </div>
@@ -120,24 +137,22 @@
   <!-- 回測 -->
   <section class="panel" id="tab-lab" hidden>
     <h2>回測實驗室</h2>
-    <p class="lede small-lede">如果過去幾年就用這個 AI，100 萬會變多少？調整設定試試看，但要記得：回測成績好看，不代表未來也會賺。</p>
+    <p class="lede small-lede">如果過去幾年就用這個 AI，100 萬會變多少？換設定馬上看結果。但要記得：回測成績好看，不代表未來也會賺。</p>
     <form id="labForm" class="lab">
       <label class="field">從哪一年開始
-        <select name="start_year">
-          <option>2016</option><option>2018</option><option selected>2020</option><option>2022</option><option>2024</option>
-        </select>
+        <select name="sy"><option>2016</option><option>2018</option><option selected>2020</option><option>2022</option><option>2024</option></select>
       </label>
       <label class="field">同時持有幾檔
-        <select name="top_n"><option>3</option><option selected>5</option><option>10</option><option>20</option></select>
+        <select name="top"><option>3</option><option selected>5</option><option>10</option><option>20</option></select>
       </label>
       <label class="field">幾個交易日調整一次
-        <select name="rebalance"><option value="5">5（每週）</option><option value="20" selected>20（每月）</option><option value="60">60（每季）</option></select>
+        <select name="reb"><option value="5">5（每週）</option><option value="20" selected>20（每月）</option><option value="60">60（每季）</option></select>
       </label>
-      <label class="check"><input type="checkbox" name="exclude"> 拿掉「後來才大漲、才被選進 0050」的 13 檔股票</label>
-      <button class="btn" type="submit" id="btnLab">開始回測</button>
+      <label class="check"><input type="checkbox" name="ex"> 拿掉「後來才大漲、才被選進 0050」的 13 檔股票</label>
     </form>
-    <p class="small muted" id="labMsg" role="status"></p>
+    <p class="small muted" id="labMsg"></p>
     <div id="labResult" hidden>
+      <div class="chart-head"><span></span><div class="ranges" data-for="labChart"></div></div>
       <div class="chart-box"><canvas id="labChart" aria-label="回測結果走勢"></canvas></div>
       <div class="split">
         <div class="table-scroll"><table class="ledger" id="labStats"></table></div>
@@ -149,27 +164,24 @@
 
   <!-- 猜漲跌 -->
   <section class="panel" id="tab-quiz" hidden>
-    <div class="split">
+    <div class="split quiz-split">
       <div>
         <h2>猜漲跌練習</h2>
-        <p class="lede small-lede">這是過去某一天、某一檔大型股的走勢（名字先藏起來）。
-          你覺得接下來 20 個交易日（約一個月）會漲嗎？</p>
+        <p class="lede small-lede">過去某一天、某一檔大型股（名字先藏起來）。看完線索，猜接下來 20 個交易日（約一個月）會不會漲。</p>
         <div class="chart-box"><canvas id="quizChart" aria-label="練習題走勢圖"></canvas></div>
         <div class="quiz-actions" id="quizActions">
           <button class="btn" data-choice="buy">買進，會漲</button>
           <button class="btn ghost" data-choice="skip">不買，會跌</button>
         </div>
-        <div id="quizReveal" class="lesson" hidden></div>
+        <div id="quizReveal" hidden></div>
         <button class="btn ghost" id="btnNextQuiz" hidden>下一題</button>
       </div>
       <div>
-        <h2>你的成績</h2>
+        <h2>出題那天看得到的線索</h2>
+        <div id="quizClues"></div>
+        <h2 class="gap">成績</h2>
         <div id="quizScore"></div>
-        <div class="lesson">
-          <p>玩個 30 題以上再看答對率。如果一直在 50% 附近，那跟丟銅板差不多。
-            這是投資很重要的一課：<strong>短期漲跌非常難預測</strong>，所以長期、分散、低成本，通常比猜得準更重要。</p>
-          <p>「一直買」那一欄是對照組：每一題都選買進會得到什麼。如果你的總報酬贏不了它，代表挑時機反而讓你少賺。</p>
-        </div>
+        <p class="small muted">成績存在這個瀏覽器裡，換手機或電腦會重新計算。</p>
       </div>
     </div>
   </section>
@@ -179,10 +191,10 @@
     <h2>新手教學：從模擬到真的投資</h2>
     <div class="learn-cols">
       <article>
-        <h3>這個網站怎麼玩</h3>
+        <h3>這個網站怎麼運作</h3>
         <ol>
-          <li>打開網站就會自動把帳本更新到最新交易日，之後每 30 分鐘再檢查一次。</li>
-          <li>到「我來下單」填預約單，下一個交易日開盤成交。每張單都寫下理由。</li>
+          <li>網站放在 GitHub 上，不用開電腦。每個交易日 16:15 左右自動結算一次，盤中大約每 30 分鐘更新報價。</li>
+          <li>到「我來下單」填預約單，會跳到 GitHub 讓你按送出，下一個交易日開盤成交。每張單都寫下理由。</li>
           <li>AI 每 20 個交易日（約一個月）重新選股一次，到「AI 在做什麼」看它每一步。</li>
           <li>每週回來看一次就好，比較三本存摺。看太頻繁只會被短期波動影響心情。</li>
         </ol>
@@ -194,7 +206,8 @@
           <dt>手續費</dt><dd>買賣都收 0.1425%，網路下單通常打折。這裡設定 6 折，每筆最低 20 元。</dd>
           <dt>證交稅</dt><dd>只有賣出收：股票 0.3%，ETF 0.1%。所以頻繁買賣會一直被扣錢。</dd>
           <dt>ETF</dt><dd>一次買一籃股票。0050 = 台灣市值最大的 50 家公司，買它等於買台灣大盤。</dd>
-          <dt>除息</dt><dd>公司發現金股利那天，股價會扣掉股利金額。這裡會自動把股利匯進你的現金。</dd>
+          <dt>月線、季線</dt><dd>過去 20 天、60 天的平均價格。股價在線上面代表最近的趨勢偏強，但不保證會繼續。</dd>
+          <dt>除息</dt><dd>公司發現金股利那天，股價會扣掉股利金額，長期走勢圖上會看到小缺口。這裡會自動把股利匯進你的現金。</dd>
           <dt>回檔</dt><dd>從最高點往下跌了多少。-30% 代表 100 萬曾經變成 70 萬，先想想你受不受得了。</dd>
         </dl>
       </article>
@@ -213,7 +226,7 @@
   </section>
 </main>
 <footer class="wrap foot small muted">
-  虛擬資金，價格來自 Yahoo Finance。這是學習工具，不是投資建議。
+  虛擬資金，價格來自 Yahoo Finance。這是學習工具，不是投資建議。<span id="builtAt"></span>
 </footer>
 <script src="app.js"></script>
 </body>
