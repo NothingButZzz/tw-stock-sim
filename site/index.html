@@ -1,245 +1,485 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>百萬模擬存摺</title>
 <meta name="description" content="虛擬 100 萬，用真實台股價格比較 AI、自己操作與買 0050 放著。">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="模擬存摺">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta property="og:title" content="百萬模擬存摺">
+<meta property="og:description" content="三本存摺，同一天各放 100 萬：AI、自己操作、買 0050 放著。">
+<meta property="og:image" content="https://nothingbutzzz.github.io/tw-stock-sim/icons/icon-512.png">
+<meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.2.0/chartjs-plugin-zoom.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.2.0/chartjs-plugin-zoom.min.js"></script>
+<script defer src="app.js"></script>
 </head>
 <body>
-<header class="strip">
-  <div class="wrap strip-in">
-    <div class="taiex" id="taiex">加權指數 讀取中…</div>
-    <div class="strip-right small">
-      <span id="statusText" class="muted"></span>
-      <a id="linkRefresh" class="linkbtn" target="_blank" rel="noopener">手動更新</a>
+<a class="skip" href="#main">跳到主要內容</a>
+
+<!-- 上方導覽列（半透明） -->
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#overview" aria-label="百萬模擬存摺，回到總覽">
+      <img src="icons/favicon-32.png" width="22" height="22" alt="">
+      <span>百萬模擬存摺</span>
+    </a>
+    <nav class="nav-links" aria-label="主要">
+      <a href="#overview" data-route="overview">總覽</a>
+      <a href="#market" data-route="market">市場</a>
+      <a href="#ai" data-route="ai">AI</a>
+      <a href="#me" data-route="me">我的帳戶</a>
+      <a href="#learn" data-route="learn">學習</a>
+    </nav>
+    <div class="nav-right">
+      <button class="tick" id="navTick" type="button" aria-label="加權指數長期走勢">
+        <span class="tick-name">加權指數</span><span class="tick-val num" id="tickVal">—</span><span class="tick-chg num" id="tickChg"></span>
+      </button>
+      <button class="icon-btn" id="btnSearch" type="button" aria-label="搜尋股票（快捷鍵 /）" title="搜尋股票（/）">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+      </button>
     </div>
   </div>
 </header>
 
-<main class="wrap">
-  <section class="hero">
-    <div class="hero-text">
-      <h1>一百萬的實驗</h1>
-      <p class="lede">三本存摺，同一天各放進 100 萬虛擬資金，用真實台股價格交易。
-        一本交給 AI，一本你自己操作，一本全部買 0050 放著不動。看誰最後比較多。</p>
-    </div>
-    <div class="passbook" id="passbook" aria-label="三個帳戶的目前價值"></div>
-    <div class="hero-chart">
-      <div class="chart-head">
-        <h2>存摺餘額走勢</h2>
-        <div class="ranges" data-for="equityChart"></div>
-      </div>
-      <div class="chart-box"><canvas id="equityChart" aria-label="三個帳戶的價值走勢圖"></canvas></div>
-      <p class="empty small" id="equityEmpty" hidden>還沒有資料。下一個交易日開盤、預約單成交之後，這裡就會開始畫線。</p>
-      <p class="muted small" id="since"></p>
-    </div>
-  </section>
+<main id="main" tabindex="-1">
 
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="market" aria-selected="true">盤勢與長期走勢</button>
-    <button role="tab" data-tab="ai">AI 在做什麼</button>
-    <button role="tab" data-tab="me">我來下單</button>
-    <button role="tab" data-tab="lab">回測實驗室</button>
-    <button role="tab" data-tab="quiz">猜漲跌練習</button>
-    <button role="tab" data-tab="learn">新手教學</button>
-  </nav>
+  <!-- ===================================================== 總覽 -->
+  <section class="page" id="page-overview" data-page="overview" aria-labelledby="h-overview">
+    <div class="wrap">
+      <header class="hero">
+        <p class="status" id="marketStatus"><span class="dot" aria-hidden="true"></span><span>讀取中…</span></p>
+        <h1 id="h-overview">一百萬的實驗。</h1>
+        <p class="hero-sub">三本存摺，同一天各放進 100 萬。<br>一本交給 AI，一本你自己操作，一本買 0050 放著。</p>
+      </header>
 
-  <!-- 盤勢 -->
-  <section class="panel" id="tab-market">
-    <div class="long">
-      <div class="chart-head">
-        <h2 id="longTitle">加權指數 長期走勢</h2>
-        <div class="ranges" data-for="longChart"></div>
-      </div>
-      <p class="muted small">在圖上拖曳可以左右移動，手機用兩指縮放，電腦按住 Ctrl 再滾輪縮放。點下面任何一檔股票就會換成它的走勢。
-        <span id="longNote"></span></p>
-      <div class="chart-box tall-chart"><canvas id="longChart" aria-label="長期走勢圖"></canvas></div>
-      <p class="small muted" id="longStats"></p>
-    </div>
-    <div class="split">
-      <div>
-        <h2>加權指數 今天</h2>
-        <p class="muted small" id="intradayNote"></p>
-        <div class="chart-box short"><canvas id="intradayChart" aria-label="加權指數盤中走勢"></canvas></div>
-        <h3>漲最多 / 跌最多</h3>
-        <div id="movers" class="movers"></div>
-      </div>
-      <div>
-        <h2>報價</h2>
-        <p class="muted small">台股習慣：<span class="up">紅色是漲</span>、<span class="down">綠色是跌</span>。盤中大約每 30 分鐘更新一次（GitHub 排程有時會晚幾分鐘）。</p>
-        <div class="table-scroll tall"><table class="ledger clickable" id="quoteTable"></table></div>
-      </div>
-    </div>
-  </section>
+      <div class="accounts" id="accounts" aria-label="三個帳戶"></div>
 
-  <!-- AI -->
-  <section class="panel" id="tab-ai" hidden>
-    <div class="split">
-      <div>
-        <h2>AI 的每一步</h2>
-        <p class="muted small" id="aiCadence"></p>
-        <ol class="pipeline" id="pipeline"></ol>
-        <a class="btn ghost" id="btnForceAI" target="_blank" rel="noopener">現在就讓 AI 重新選股</a>
-      </div>
-      <div>
-        <h2>AI 怎麼看這 50 檔</h2>
-        <p class="muted small">分數越高代表模型越看好未來 20 個交易日會跑贏其他股票。蓋紅章的是被選中的。點股票可以看它的長期走勢。</p>
-        <div class="table-scroll tall"><table class="ledger clickable" id="scoreTable"></table></div>
-      </div>
-    </div>
-    <h2>AI 的持股與交易</h2>
-    <div id="aiBook"></div>
-  </section>
-
-  <!-- 我 -->
-  <section class="panel" id="tab-me" hidden>
-    <div class="split">
-      <div>
-        <h2>填一張預約單</h2>
-        <form id="orderForm" class="order">
-          <div class="seg" role="radiogroup" aria-label="買或賣">
-            <label><input type="radio" name="side" value="buy" checked><span>買進</span></label>
-            <label><input type="radio" name="side" value="sell"><span>賣出</span></label>
-          </div>
-          <label class="field">股票代號
-            <input name="code" placeholder="例如 2330、0050" autocomplete="off" required pattern="[0-9]{4,6}[A-Za-z]?">
-          </label>
-          <label class="field">股數
-            <input name="shares" type="number" min="1" step="1" placeholder="1 張 = 1000 股，也可以買零股" required>
-          </label>
-          <label class="field">為什麼買／賣？
-            <textarea name="note" rows="2" maxlength="300" placeholder="寫下理由，之後回頭看會學最多。例如：AI 伺服器需求還在成長，季營收連續創新高"></textarea>
-          </label>
-          <div class="estimate" id="estimate" aria-live="polite"></div>
-          <button class="btn" type="submit">到 GitHub 送出預約單</button>
-          <div class="howto small">
-            <p><strong>怎麼送出：</strong>按下按鈕會打開 GitHub，內容已經填好，按綠色的 <strong>Create</strong>（或 Submit new issue）就送出了。</p>
-            <p>大約 1–3 分鐘處理完，GitHub 上會回覆結果，這個網站幾分鐘後更新。預約單在<strong>下一個交易日開盤價</strong>成交，跟 AI 用一樣的規則。</p>
-          </div>
-          <p class="form-msg" id="orderMsg" role="status"></p>
-        </form>
-      </div>
-      <div>
-        <h2>我的存摺</h2>
-        <div id="meBook"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 回測 -->
-  <section class="panel" id="tab-lab" hidden>
-    <h2>回測實驗室</h2>
-    <p class="lede small-lede">如果過去幾年就用這個 AI，100 萬會變多少？換設定馬上看結果。但要記得：回測成績好看，不代表未來也會賺。</p>
-    <form id="labForm" class="lab">
-      <label class="field">從哪一年開始
-        <select name="sy"><option>2016</option><option>2018</option><option selected>2020</option><option>2022</option><option>2024</option></select>
-      </label>
-      <label class="field">同時持有幾檔
-        <select name="top"><option>3</option><option selected>5</option><option>10</option><option>20</option></select>
-      </label>
-      <label class="field">幾個交易日調整一次
-        <select name="reb"><option value="5">5（每週）</option><option value="20" selected>20（每月）</option><option value="60">60（每季）</option></select>
-      </label>
-      <label class="check"><input type="checkbox" name="ex"> 拿掉「後來才大漲、才被選進 0050」的 13 檔股票</label>
-    </form>
-    <p class="small muted" id="labMsg"></p>
-    <div id="labResult" hidden>
-      <div class="chart-head"><span></span><div class="ranges" data-for="labChart"></div></div>
-      <div class="chart-box"><canvas id="labChart" aria-label="回測結果走勢"></canvas></div>
-      <div class="split">
-        <div class="table-scroll"><table class="ledger" id="labStats"></table></div>
-        <div class="table-scroll"><table class="ledger" id="labYearly"></table></div>
-      </div>
-      <div class="lesson" id="labLesson"></div>
-    </div>
-  </section>
-
-  <!-- 猜漲跌 -->
-  <section class="panel" id="tab-quiz" hidden>
-    <div class="split quiz-split">
-      <div>
-        <h2>猜漲跌練習</h2>
-        <p class="lede small-lede">過去某一天、某一檔大型股（名字先藏起來）。看完線索，猜接下來 20 個交易日（約一個月）會不會漲。</p>
-        <div class="chart-box"><canvas id="quizChart" aria-label="練習題走勢圖"></canvas></div>
-        <div class="quiz-actions" id="quizActions">
-          <button class="btn" data-choice="buy">買進，會漲</button>
-          <button class="btn ghost" data-choice="skip">不買，會跌</button>
+      <section class="card" aria-labelledby="h-equity">
+        <div class="card-head">
+          <h2 class="card-title" id="h-equity">存摺餘額</h2>
+          <div class="seg seg-sm ranges" data-for="equityChart" role="group" aria-label="時間範圍"></div>
         </div>
-        <div id="quizReveal" hidden></div>
-        <button class="btn ghost" id="btnNextQuiz" hidden>下一題</button>
+        <div class="chart-box"><canvas id="equityChart" role="img" aria-label="三個帳戶的價值走勢"></canvas></div>
+        <div class="empty-state" id="equityEmpty" hidden>
+          <p class="empty-title">第一筆資料快來了</p>
+          <p id="equityEmptyText">預約單在下一個交易日開盤成交，當天 16:17 結算後，這裡就會開始畫線。</p>
+          <a class="btn btn-secondary" href="#me">先下一張預約單</a>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <section class="card" aria-labelledby="h-next">
+          <h2 class="card-title" id="h-next">接下來</h2>
+          <ol class="timeline" id="timeline"></ol>
+        </section>
+        <section class="card" aria-labelledby="h-today">
+          <div class="card-head">
+            <h2 class="card-title" id="h-today">今天的台股</h2>
+            <a class="more" href="#market">市場 ›</a>
+          </div>
+          <div class="today-num" id="todayNum"></div>
+          <div class="chart-box xs"><canvas id="intradayChart" role="img" aria-label="加權指數最近一個交易日的盤中走勢"></canvas></div>
+          <div class="movers" id="movers"></div>
+        </section>
       </div>
-      <div>
-        <h2>出題那天看得到的線索</h2>
-        <div id="quizClues"></div>
-        <h2 class="gap">成績</h2>
-        <div id="quizScore"></div>
-        <p class="small muted">成績存在這個瀏覽器裡，換手機或電腦會重新計算。</p>
+
+      <div class="grid-2 promo">
+        <a class="card promo-card" href="#learn/dca">
+          <h2 class="card-title">每個月存 3,000 元會變多少？</h2>
+          <p>用 0050 過去十幾年的真實股價，試算定期定額的結果。</p>
+          <span class="more">定期定額試算 ›</span>
+        </a>
+        <a class="card promo-card" href="#learn/quiz">
+          <h2 class="card-title">你猜得比 AI 準嗎？</h2>
+          <p>看真實的歷史走勢猜漲跌，猜完告訴你為什麼會這樣走。</p>
+          <span class="more">開始練習 ›</span>
+        </a>
       </div>
     </div>
   </section>
 
-  <!-- 教學 -->
-  <section class="panel learn" id="tab-learn" hidden>
-    <h2>新手教學：從模擬到真的投資</h2>
-    <div class="ask-ai">
-      <div>
-        <h3>有問題就問 AI 小老師</h3>
-        <p>名詞看不懂、想知道某家公司在做什麼、想檢查自己持股的風險，都可以直接問。它用你自己的 Claude 帳號回答（要先登入 claude.ai），不用另外付費。它不能上網查即時新聞和股價。</p>
-        <p class="small muted">想讓回答參考你的持股：先按「複製帳戶摘要」，打開小老師後貼到「我的帳戶狀況」欄位。</p>
-      </div>
-      <div class="ask-actions">
-        <a class="btn" href="https://claude.ai/artifact/1MDKCED9w7G3y3bL2z8Enn" target="_blank" rel="noopener">打開 AI 小老師</a>
-        <button class="btn ghost" type="button" id="btnCopyCtx">複製帳戶摘要</button>
-        <span class="small" id="copyMsg" role="status"></span>
-      </div>
+  <!-- ===================================================== 市場 -->
+  <section class="page" id="page-market" data-page="market" aria-labelledby="h-market" hidden>
+    <div class="wrap">
+      <header class="page-head">
+        <h1 class="page-title" id="h-market">市場</h1>
+        <p class="page-sub" id="marketSub"></p>
+      </header>
+
+      <section class="card" aria-labelledby="h-watch">
+        <div class="card-head">
+          <h2 class="card-title" id="h-watch">自選股</h2>
+          <button class="btn-text" type="button" data-open-search>搜尋股票</button>
+        </div>
+        <div id="watchlist"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-heat">
+        <div class="card-head">
+          <h2 class="card-title" id="h-heat">熱力圖</h2>
+          <p class="card-note" id="heatNote"></p>
+        </div>
+        <div class="heat-legend" aria-hidden="true">
+          <span>跌</span><i style="--a:1" class="hd"></i><i style="--a:.55" class="hd"></i><i style="--a:.25" class="hd"></i><i class="h0"></i><i style="--a:.25" class="hu"></i><i style="--a:.55" class="hu"></i><i style="--a:1" class="hu"></i><span>漲</span>
+        </div>
+        <div id="heatmap"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-taiex">
+        <div class="card-head">
+          <h2 class="card-title" id="h-taiex">加權指數</h2>
+          <div class="seg seg-sm ranges" data-for="taiexChart" role="group" aria-label="時間範圍"></div>
+        </div>
+        <div class="chart-box tall"><canvas id="taiexChart" role="img" aria-label="加權指數長期走勢"></canvas></div>
+        <p class="card-note" id="taiexStats"></p>
+        <p class="card-note">在圖上拖曳可以左右移動；手機用兩指縮放，電腦按住 Ctrl 再滾輪。</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-quotes">
+        <div class="card-head">
+          <h2 class="card-title" id="h-quotes">全部報價</h2>
+          <div class="seg seg-sm" id="sortSeg" role="group" aria-label="排序">
+            <button type="button" data-sort="pct" aria-pressed="true">漲跌幅</button>
+            <button type="button" data-sort="sector" aria-pressed="false">產業</button>
+            <button type="button" data-sort="code" aria-pressed="false">代號</button>
+          </div>
+        </div>
+        <div class="list" id="quotes"></div>
+      </section>
     </div>
-    <div class="learn-cols">
-      <article>
-        <h3>這個網站怎麼運作</h3>
-        <ol>
-          <li>網站放在 GitHub 上，不用開電腦。每個交易日 16:15 左右自動結算一次，盤中大約每 30 分鐘更新報價。</li>
-          <li>到「我來下單」填預約單，會跳到 GitHub 讓你按送出，下一個交易日開盤成交。每張單都寫下理由。</li>
-          <li>AI 每 20 個交易日（約一個月）重新選股一次，到「AI 在做什麼」看它每一步。</li>
-          <li>每週回來看一次就好，比較三本存摺。看太頻繁只會被短期波動影響心情。</li>
-        </ol>
-      </article>
-      <article>
-        <h3>一定要懂的幾件事</h3>
-        <dl>
-          <dt>張和零股</dt><dd>1 張 = 1,000 股。台積電一張要兩百多萬，所以小資族會買零股（1 股起）。</dd>
-          <dt>手續費</dt><dd>買賣都收 0.1425%，網路下單通常打折。這裡設定 6 折，每筆最低 20 元。</dd>
-          <dt>證交稅</dt><dd>只有賣出收：股票 0.3%，ETF 0.1%。所以頻繁買賣會一直被扣錢。</dd>
-          <dt>ETF</dt><dd>一次買一籃股票。0050 = 台灣市值最大的 50 家公司，買它等於買台灣大盤。</dd>
-          <dt>月線、季線</dt><dd>過去 20 天、60 天的平均價格。股價在線上面代表最近的趨勢偏強，但不保證會繼續。</dd>
-          <dt>除息</dt><dd>公司發現金股利那天，股價會扣掉股利金額，長期走勢圖上會看到小缺口。這裡會自動把股利匯進你的現金。</dd>
-          <dt>回檔</dt><dd>從最高點往下跌了多少。-30% 代表 100 萬曾經變成 70 萬，先想想你受不受得了。</dd>
-        </dl>
-      </article>
-      <article>
-        <h3>接下來怎麼做會比較好</h3>
-        <p>沒有人能預測股價，包括這個 AI。能做的是決定「看到什麼就做什麼」：</p>
-        <ol>
-          <li><strong>先模擬 3–6 個月。</strong>不要只看賺賠，看你有沒有照自己寫下的理由操作，跌的時候有沒有慌。</li>
-          <li><strong>比較的對象永遠是 0050。</strong>如果半年後你和 AI 都輸給「買 0050 放著」，最划算的策略就是定期定額買 0050 或 006208。</li>
-          <li><strong>有收入之後再用真錢。</strong>先存 3–6 個月生活費當緊急預備金，再開證券戶，從每月幾千元定期定額開始。</li>
-          <li><strong>想挑個股，比重要有上限。</strong>例如八成放大盤 ETF、兩成挑個股。單一股票不超過總資產的 10–20%。</li>
-          <li><strong>不碰的東西：</strong>借錢買股、融資、當沖、槓桿 ETF、別人報的明牌。</li>
-        </ol>
-      </article>
+  </section>
+
+  <!-- ===================================================== AI -->
+  <section class="page" id="page-ai" data-page="ai" aria-labelledby="h-ai" hidden>
+    <div class="wrap">
+      <header class="page-head">
+        <h1 class="page-title" id="h-ai">AI</h1>
+        <p class="page-sub">只看股價走勢的機器學習模型。每 20 個交易日，從 50 檔大型股挑出分數最高的 5 檔，平均分配資金。</p>
+      </header>
+
+      <section class="card" aria-labelledby="h-picks">
+        <div class="card-head">
+          <h2 class="card-title" id="h-picks">這次選了這 5 檔</h2>
+          <p class="card-note" id="aiCadence"></p>
+        </div>
+        <div class="picks" id="picks"></div>
+        <details class="disclosure">
+          <summary>查看 50 檔完整排名</summary>
+          <p class="card-note">分數是模型預估「未來 20 個交易日會贏其他股票多少」，不是保證。</p>
+          <div class="list" id="ranking"></div>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="h-steps">
+        <div class="card-head">
+          <h2 class="card-title" id="h-steps">AI 的每一步</h2>
+          <a class="btn-text" id="btnForceAI" target="_blank" rel="noopener">讓 AI 現在重新選股 ›</a>
+        </div>
+        <ol class="steps" id="pipeline"></ol>
+      </section>
+
+      <section class="card" aria-labelledby="h-aibook">
+        <h2 class="card-title" id="h-aibook">AI 的存摺</h2>
+        <div id="aiBook"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===================================================== 我的帳戶 -->
+  <section class="page" id="page-me" data-page="me" aria-labelledby="h-me" hidden>
+    <div class="wrap">
+      <header class="page-head">
+        <h1 class="page-title" id="h-me">我的帳戶</h1>
+        <p class="page-sub" id="meSub"></p>
+      </header>
+
+      <div class="grid-2 me-grid">
+        <section class="card" aria-labelledby="h-order">
+          <h2 class="card-title" id="h-order">預約單</h2>
+          <form id="orderForm" class="form" novalidate>
+            <div class="seg seg-full" role="radiogroup" aria-label="買或賣">
+              <label><input type="radio" name="side" value="buy" checked><span>買進</span></label>
+              <label><input type="radio" name="side" value="sell"><span>賣出</span></label>
+            </div>
+            <label class="field">
+              <span class="field-label">股票</span>
+              <input name="code" list="codeList" placeholder="代號或名稱，例如 2330…" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+            </label>
+            <label class="field">
+              <span class="field-label">股數</span>
+              <input name="shares" type="number" inputmode="numeric" min="1" step="1" placeholder="1 張 = 1,000 股，也可以買零股…" autocomplete="off" required>
+            </label>
+            <div class="chips" role="group" aria-label="快速填入股數">
+              <button type="button" data-shares="10">10 股</button>
+              <button type="button" data-shares="100">100 股</button>
+              <button type="button" data-shares="1000">1 張</button>
+            </div>
+            <label class="field">
+              <span class="field-label">為什麼買／賣？</span>
+              <textarea name="note" rows="3" maxlength="300" placeholder="寫下理由，之後回頭看會學最多…"></textarea>
+              <span class="field-help">⚠︎ 理由會公開在 GitHub 上，任何人都看得到，不要寫個人資料。</span>
+            </label>
+            <div class="estimate" id="estimate" aria-live="polite"></div>
+            <p class="form-error" id="orderError" role="alert"></p>
+            <button class="btn btn-block" type="submit">前往 GitHub 送出</button>
+            <p class="field-help">按下後會打開已經填好的 GitHub 頁面，按綠色的 <strong>Create</strong> 就送出了（要先登入 GitHub）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。</p>
+            <p class="form-msg" id="orderMsg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="h-holdings">
+          <h2 class="card-title" id="h-holdings">持股</h2>
+          <div id="meAlloc"></div>
+          <div id="meHoldings"></div>
+          <div id="mePending"></div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="h-journal">
+        <div class="card-head">
+          <h2 class="card-title" id="h-journal">交易日記</h2>
+          <p class="card-note">你當初的理由，現在看起來對不對？</p>
+        </div>
+        <div id="journal"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-metrades">
+        <h2 class="card-title" id="h-metrades">交易紀錄</h2>
+        <div id="meTrades"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===================================================== 學習 -->
+  <section class="page" id="page-learn" data-page="learn" aria-labelledby="h-learn" hidden>
+    <div class="wrap">
+      <header class="page-head">
+        <h1 class="page-title" id="h-learn">學習</h1>
+        <nav class="seg seg-scroll" aria-label="學習內容" id="learnNav">
+          <a href="#learn/dca" data-sub="dca">定期定額</a>
+          <a href="#learn/lab" data-sub="lab">回測實驗室</a>
+          <a href="#learn/quiz" data-sub="quiz">猜漲跌</a>
+          <a href="#learn/glossary" data-sub="glossary">名詞</a>
+          <a href="#learn/guide" data-sub="guide">指南</a>
+        </nav>
+      </header>
+
+      <!-- 定期定額 -->
+      <div class="sub" id="sub-dca" data-sub="dca">
+        <section class="card" aria-labelledby="h-dca">
+          <h2 class="card-title" id="h-dca">如果當初每個月都買</h2>
+          <form class="form form-row" id="dcaForm">
+            <label class="field"><span class="field-label">買哪一檔</span><select name="fund" id="dcaFund"></select></label>
+            <label class="field"><span class="field-label">每月金額（元）</span>
+              <input name="amount" type="number" inputmode="numeric" min="100" step="100" value="3000" autocomplete="off"></label>
+            <label class="field"><span class="field-label">從哪一年開始</span><select name="start" id="dcaStart"></select></label>
+          </form>
+          <div class="kpis" id="dcaKpis" aria-live="polite"></div>
+          <div class="chart-box"><canvas id="dcaChart" role="img" aria-label="定期定額投入本金與市值"></canvas></div>
+          <p class="card-note" id="dcaNote"></p>
+        </section>
+
+        <section class="card" aria-labelledby="h-future">
+          <h2 class="card-title" id="h-future">往後看：每個月存，會變成多少？</h2>
+          <form class="form form-row" id="futForm">
+            <label class="field"><span class="field-label">每月金額（元）</span>
+              <input name="amount" type="number" inputmode="numeric" min="100" step="100" value="3000" autocomplete="off"></label>
+            <label class="field"><span class="field-label">存幾年：<output id="futYearsOut">20</output> 年</span>
+              <input name="years" type="range" min="1" max="40" value="20"></label>
+          </form>
+          <div class="kpis kpis-3" id="futKpis" aria-live="polite"></div>
+          <p class="card-note">用固定年報酬率估算，不是預測。真實市場每年漲跌差很多，也可能好幾年都是負的。</p>
+        </section>
+      </div>
+
+      <!-- 回測實驗室 -->
+      <div class="sub" id="sub-lab" data-sub="lab" hidden>
+        <section class="card" aria-labelledby="h-lab">
+          <h2 class="card-title" id="h-lab">如果過去就用這個 AI</h2>
+          <form id="labForm" class="form form-row">
+            <label class="field"><span class="field-label">從哪一年開始</span>
+              <select name="sy"><option>2016</option><option>2018</option><option selected>2020</option><option>2022</option><option>2024</option></select></label>
+            <label class="field"><span class="field-label">同時持有幾檔</span>
+              <select name="top"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label>
+            <label class="field"><span class="field-label">幾個交易日調整一次</span>
+              <select name="reb"><option value="5">5（每週）</option><option value="20" selected>20（每月）</option><option value="60">60（每季）</option></select></label>
+            <label class="switch"><input type="checkbox" name="ex" role="switch"><span class="switch-ui" aria-hidden="true"></span>拿掉後來才大漲的 13 檔</label>
+          </form>
+          <p class="card-note" id="labMsg"></p>
+          <div id="labResult" hidden>
+            <div class="card-head"><span></span><div class="seg seg-sm ranges" data-for="labChart" role="group" aria-label="時間範圍"></div></div>
+            <div class="chart-box"><canvas id="labChart" role="img" aria-label="回測結果走勢"></canvas></div>
+            <div class="grid-2 flat">
+              <div class="table-wrap"><table class="table" id="labStats"></table></div>
+              <div class="table-wrap"><table class="table" id="labYearly"></table></div>
+            </div>
+            <div class="callout" id="labLesson"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 猜漲跌 -->
+      <div class="sub" id="sub-quiz" data-sub="quiz" hidden>
+        <div class="grid-2 quiz-grid">
+          <section class="card" aria-labelledby="h-quiz">
+            <h2 class="card-title" id="h-quiz">接下來 20 天會漲嗎？</h2>
+            <p class="card-note">過去某一天、某一檔大型股，名字先藏起來。</p>
+            <div class="chart-box"><canvas id="quizChart" role="img" aria-label="練習題走勢圖"></canvas></div>
+            <div class="quiz-actions" id="quizActions">
+              <button class="btn btn-up" type="button" data-choice="buy">買進，會漲</button>
+              <button class="btn btn-down" type="button" data-choice="skip">不買，會跌</button>
+            </div>
+            <div id="quizReveal" hidden></div>
+            <button class="btn btn-secondary" type="button" id="btnNextQuiz" hidden>下一題</button>
+          </section>
+          <div class="stack">
+            <section class="card" aria-labelledby="h-clues">
+              <h2 class="card-title" id="h-clues">出題那天看得到的線索</h2>
+              <div id="quizClues"></div>
+            </section>
+            <section class="card" aria-labelledby="h-score">
+              <h2 class="card-title" id="h-score">成績</h2>
+              <div id="quizScore"></div>
+              <p class="card-note">成績存在這個瀏覽器裡，換裝置會重新計算。</p>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- 名詞 -->
+      <div class="sub" id="sub-glossary" data-sub="glossary" hidden>
+        <section class="card" aria-labelledby="h-gloss">
+          <div class="card-head">
+            <h2 class="card-title" id="h-gloss">投資名詞</h2>
+            <label class="search-field"><span class="visually-hidden">搜尋名詞</span>
+              <input id="glossQ" type="search" placeholder="搜尋，例如 本益比…" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <dl class="gloss" id="gloss"></dl>
+          <p class="card-note" id="glossEmpty" hidden>找不到這個名詞。可以問 AI 小老師。</p>
+        </section>
+      </div>
+
+      <!-- 指南 -->
+      <div class="sub" id="sub-guide" data-sub="guide" hidden>
+        <section class="card tutor" aria-labelledby="h-tutor">
+          <div>
+            <h2 class="card-title" id="h-tutor">有問題，就問 AI 小老師</h2>
+            <p>名詞看不懂、想知道一家公司在做什麼、想檢查持股的風險，都可以直接問。用你自己的 Claude 帳號回答，不用另外付費；它不能上網查即時新聞和股價。</p>
+            <p class="card-note">想讓回答參考你的持股：先按「複製帳戶摘要」，打開小老師後貼到「我的帳戶狀況」。</p>
+          </div>
+          <div class="tutor-actions">
+            <a class="btn" href="https://claude.ai/artifact/1MDKCED9w7G3y3bL2z8Enn" target="_blank" rel="noopener">打開 AI 小老師</a>
+            <button class="btn btn-secondary" type="button" id="btnCopyCtx">複製帳戶摘要</button>
+            <span class="card-note" id="copyMsg" role="status"></span>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <section class="card" aria-labelledby="h-how">
+            <h2 class="card-title" id="h-how">這個網站怎麼運作</h2>
+            <ol class="plain-list">
+              <li>放在 GitHub 上，不用開電腦。每個交易日 16:17 自動結算，盤中大約每 30 分鐘更新報價。</li>
+              <li>在「我的帳戶」填預約單，會跳到 GitHub 讓你按送出，下一個交易日開盤價成交。</li>
+              <li>AI 每 20 個交易日重新選股一次，每一步都在「AI」頁。</li>
+              <li>每週回來看一次就好。看得太頻繁，只會被短期波動影響心情。</li>
+              <li>在 iPhone 的 Safari 按「分享 → 加入主畫面」，就能像 App 一樣打開。</li>
+            </ol>
+          </section>
+          <section class="card" aria-labelledby="h-plan">
+            <h2 class="card-title" id="h-plan">接下來怎麼做會比較好</h2>
+            <ol class="plain-list">
+              <li><strong>先模擬 3–6 個月。</strong>不只看賺賠，也看你有沒有照自己寫的理由操作、跌的時候有沒有慌。</li>
+              <li><strong>比較的對象永遠是 0050。</strong>如果半年後你和 AI 都輸給「買 0050 放著」，最划算的就是定期定額買 0050 或 006208。</li>
+              <li><strong>有收入之後再用真錢。</strong>先存 3–6 個月生活費當緊急預備金，再從每月幾千元定期定額開始。</li>
+              <li><strong>個股比重要有上限。</strong>例如八成大盤 ETF、兩成個股；單一股票不超過總資產 10–20%。</li>
+              <li><strong>不碰：</strong>借錢買股、融資、當沖、槓桿 ETF、別人報的明牌。</li>
+            </ol>
+          </section>
+        </div>
+      </div>
     </div>
   </section>
 </main>
-<footer class="wrap foot small muted">
-  虛擬資金，價格來自 Yahoo Finance。這是學習工具，不是投資建議。<span id="builtAt"></span>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>虛擬資金，價格來自 Yahoo Finance，報價約延遲 20 分鐘。這是學習工具，不是投資建議。</p>
+    <p id="builtAt"></p>
+    <p><a id="linkRepo" href="https://github.com/NothingButZzz/tw-stock-sim" target="_blank" rel="noopener">GitHub</a> ・ <a id="linkRefresh" href="https://github.com/NothingButZzz/tw-stock-sim/actions/workflows/sim.yml" target="_blank" rel="noopener">手動更新資料</a> ・ <a href="#learn/guide">怎麼運作</a></p>
+  </div>
 </footer>
-<script src="app.js"></script>
+
+<!-- 手機底部分頁列 -->
+<nav class="tabbar" aria-label="主要（手機）">
+  <a href="#overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>總覽</span></a>
+  <a href="#market" data-route="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5l5-5.5 4 3.5 7.5-8.5"/><path d="M15.5 7h4.5v4.5"/></svg><span>市場</span></a>
+  <a href="#ai" data-route="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5l1.9 4.9 4.9 1.9-4.9 1.9L11 17.1l-1.9-4.9-4.9-1.9 4.9-1.9z"/><path d="M18 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span>AI</span></a>
+  <a href="#me" data-route="me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.7 4.3-5.6 7.5-5.6s6.1 1.9 7.5 5.6"/></svg><span>我的</span></a>
+  <a href="#learn" data-route="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5c2.5-1.3 5-1.3 7.5 0v14c-2.5-1.3-5-1.3-7.5 0z"/><path d="M12 5.5c2.5-1.3 5-1.3 7.5 0v14c-2.5-1.3-5-1.3-7.5 0"/></svg><span>學習</span></a>
+</nav>
+
+<!-- 個股資訊卡 -->
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet-in">
+    <header class="sheet-head">
+      <div>
+        <h2 class="sheet-title" id="sheetTitle">—</h2>
+        <p class="sheet-meta" id="sheetMeta"></p>
+      </div>
+      <div class="sheet-tools">
+        <button class="icon-btn star" id="starBtn" type="button" aria-pressed="false" aria-label="加入自選股">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.2 5.8.9-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
+        </button>
+        <button class="icon-btn" id="sheetClose" type="button" aria-label="關閉" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="sheet-price" id="sheetPrice"></div>
+    <div class="card-head sheet-controls">
+      <div class="seg seg-sm ranges" data-for="sheetChart" role="group" aria-label="時間範圍"></div>
+      <label class="switch switch-sm" id="cmpWrap"><input type="checkbox" id="cmpToggle" role="switch"><span class="switch-ui" aria-hidden="true"></span>和 0050 比</label>
+    </div>
+    <div class="chart-box"><canvas id="sheetChart" role="img" aria-label="長期走勢"></canvas></div>
+    <p class="card-note" id="sheetRange"></p>
+    <div class="stats" id="sheetStats"></div>
+    <div id="sheetMine"></div>
+    <div class="sheet-buttons" id="sheetButtons">
+      <button class="btn" type="button" data-trade="buy">買進</button>
+      <button class="btn btn-secondary" type="button" data-trade="sell">賣出</button>
+    </div>
+    <p class="fine" id="sheetFine">價格已調整股票分割，但沒有加回股利，除息日會看到小缺口。</p>
+  </div>
+</dialog>
+
+<!-- 搜尋 -->
+<dialog class="spotlight" id="spotlight" aria-label="搜尋股票">
+  <div class="spot-in">
+    <label class="spot-field">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+      <span class="visually-hidden">股票代號或名稱</span>
+      <input id="spotQ" type="search" placeholder="股票代號或名稱…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="spotList" aria-autocomplete="list">
+    </label>
+    <ul class="spot-list" id="spotList" role="listbox" aria-label="搜尋結果"></ul>
+    <p class="spot-hint">↑↓ 選擇 ・ Enter 打開 ・ Esc 關閉</p>
+  </div>
+</dialog>
+
+<datalist id="codeList"></datalist>
 </body>
 </html>

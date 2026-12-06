@@ -139,11 +139,39 @@ def build_site(with_history=True):
                    "commission": C.COMMISSION_RATE, "min_fee": C.COMMISSION_MIN,
                    "tax_stock": C.TAX_STOCK, "tax_etf": C.TAX_ETF, "days_to_rebalance": days_left,
                    "train_start": C.AI_TRAIN_START},
-        "names": {**C.UNIVERSE, **C.ETFS}})
+        "names": {**C.UNIVERSE, **C.ETFS}, "sectors": sectors_checked()})
     if with_history:
         for code, h in history(st).items():
             write(OUT / "data" / "history" / f"{code}.json", h)
     print("網站已產生：", OUT)
+
+
+def sectors_checked():
+    """產業分類必須涵蓋整個股票池，而且不能重複。"""
+    flat = [c for codes in C.SECTORS.values() for c in codes]
+    missing = set(C.UNIVERSE) - set(flat)
+    assert not missing, f"這些股票沒有產業分類：{sorted(missing)}"
+    assert len(flat) == len(set(flat)), "有股票被分到兩個產業"
+    return C.SECTORS
+
+
+# ---------------------------------------------------------------- 定期定額試算資料
+def build_dca():
+    """每個月第一個交易日的「還原權值」收盤價（含股利再投入），給網頁算定期定額。"""
+    px = data.adjusted_prices(C.DCA_ETFS, start="2003-01-01")["Close"]
+    out = {}
+    for code in C.DCA_ETFS:
+        s = px[code].dropna()
+        worst = s.pct_change().abs().max()
+        assert worst < 0.35, f"{code} 有異常單日變動 {worst:.0%}，股票分割可能沒還原"
+        monthly = s.groupby(s.index.to_period("M")).head(1)  # 每月第一個交易日
+        out[code] = {"name": name_of(code), "d": [d.strftime("%Y-%m-%d") for d in monthly.index],
+                     "p": [round(float(v), 4) for v in monthly.values],
+                     "last_d": s.index[-1].strftime("%Y-%m-%d"), "last_p": round(float(s.iloc[-1]), 4)}
+    SITE_DATA.mkdir(exist_ok=True)
+    write(SITE_DATA / "dca.json", {"generated": engine.now_str(), "funds": out,
+                                   "fee": {"rate": C.COMMISSION_RATE, "discount": C.COMMISSION_DISCOUNT, "min": 1}})
+    print("定期定額資料完成：", {k: (v["d"][0], len(v["d"])) for k, v in out.items()})
 
 
 # ---------------------------------------------------------------- GitHub issue 下單
@@ -300,6 +328,9 @@ if __name__ == "__main__":
         handle_order()
     elif mode == "lab":
         build_lab()
+        build_dca()
+    elif mode == "dca":
+        build_dca()
     elif mode in ("site", "market"):
         build_site()
     else:
