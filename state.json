@@ -54,7 +54,17 @@
    "cash": 1000000,
    "positions": {},
    "cost": {},
-   "pending": [],
+   "pending": [
+    {
+     "id": "84992fc4",
+     "side": "buy",
+     "code": "2884",
+     "shares": 100,
+     "value": null,
+     "note": "因為現在是最一開始投資的時候，所以我希望我能先選那種市場上沒有變動太大但是仍有漲幅的公司",
+     "placed": "2026-12-06"
+    }
+   ],
    "trades": [],
    "income": [],
    "equity": []
@@ -678,6 +688,6 @@
   "busy": false,
   "message": "已更新到 2026-12-04",
   "error": "",
-  "updated_at": "2026-12-06 07:38"
+  "updated_at": "2026-12-06 12:13"
  }
 }
