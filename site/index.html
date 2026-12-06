@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <meta property="og:title" content="百萬模擬存摺">
-<meta property="og:description" content="三本存摺，同一天各放 100 萬：AI、自己操作、買 0050 放著。">
+<meta property="og:description" content="每本存摺同一天各放 100 萬：AI、玩家自己操作、買 0050 放著，看誰賺最多。">
 <meta property="og:image" content="https://nothingbutzzz.github.io/tw-stock-sim/icons/icon-512.png">
 <meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,17 +64,17 @@
       <header class="hero">
         <p class="status" id="marketStatus"><span class="dot" aria-hidden="true"></span><span>讀取中…</span></p>
         <h1 id="h-overview">一百萬的實驗。</h1>
-        <p class="hero-sub">三本存摺，同一天各放進 100 萬。<br>一本交給 AI，一本你自己操作，一本買 0050 放著。</p>
+        <p class="hero-sub">每本存摺同一天各放進 100 萬。<br>一本交給 AI，玩家各自操作一本，一本買 0050 放著。</p>
       </header>
 
-      <div class="accounts" id="accounts" aria-label="三個帳戶"></div>
+      <div class="accounts" id="accounts" aria-label="所有存摺"></div>
 
       <section class="card" aria-labelledby="h-equity">
         <div class="card-head">
           <h2 class="card-title" id="h-equity">存摺餘額</h2>
           <div class="seg seg-sm ranges" data-for="equityChart" role="group" aria-label="時間範圍"></div>
         </div>
-        <div class="chart-box"><canvas id="equityChart" role="img" aria-label="三個帳戶的價值走勢"></canvas></div>
+        <div class="chart-box"><canvas id="equityChart" role="img" aria-label="每本存摺的價值走勢"></canvas></div>
         <div class="empty-state" id="equityEmpty" hidden>
           <p class="empty-title">第一筆資料快來了</p>
           <p id="equityEmptyText">預約單在下一個交易日開盤成交，當天 16:17 結算後，這裡就會開始畫線。</p>
@@ -204,6 +204,7 @@
   <section class="page" id="page-me" data-page="me" aria-labelledby="h-me" hidden>
     <div class="wrap">
       <header class="page-head">
+        <nav class="seg seg-scroll player-seg" id="playerSeg" aria-label="切換存摺"></nav>
         <h1 class="page-title" id="h-me">我的帳戶</h1>
         <p class="page-sub" id="meSub"></p>
       </header>
@@ -237,7 +238,7 @@
             <div class="estimate" id="estimate" aria-live="polite"></div>
             <p class="form-error" id="orderError" role="alert"></p>
             <button class="btn btn-block" type="submit">前往 GitHub 送出</button>
-            <p class="field-help">按下後會打開已經填好的 GitHub 頁面，按綠色的 <strong>Create</strong> 就送出了（要先登入 GitHub）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。</p>
+            <p class="field-help" id="orderHelp">按下後會打開已經填好的 GitHub 頁面，按綠色的 <strong>Create</strong> 就送出了（要先登入 GitHub）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。</p>
             <p class="form-msg" id="orderMsg" role="status"></p>
           </form>
         </section>

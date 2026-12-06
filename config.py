@@ -58,3 +58,12 @@ DCA_ETFS = ["0050", "006208", "0056", "00878"]
 
 # 台股收盤 13:30，Yahoo 的當日資料通常要再晚一點才完整；這個時間之前不處理「今天」
 DATA_READY_HOUR = 15  # 台北時間 15:00
+
+# 玩家：每人一本 100 萬存摺，和 AI、0050 一起比。
+#   key：帳本用的代號，建立後不要改；label／short：網站上的名字，隨時可以改。
+#   github：可以用 GitHub issue 幫這本存摺下單的帳號。"me" 是 repo 擁有者（擁有者也可以幫任何玩家代下單）。
+#   新增有 github 帳號的玩家時，也要把帳號加進 .github/workflows/sim.yml 最上面 if 的名單（產生網站時會檢查）。
+PLAYERS = {
+    "me": {"label": "我的帳戶", "short": "我", "github": None},
+    "p2": {"label": "玩家 2", "short": "玩家 2", "github": "soniakuo123"},
+}

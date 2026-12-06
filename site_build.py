@@ -108,7 +108,8 @@ def account_view(st, prices):
                         "value": round(sh * px), "pnl": round(sh * (px - cost)),
                         "pnl_pct": round(px / cost - 1, 4) if cost else 0})
         value = a["cash"] + sum(p["value"] for p in pos)
-        out[key] = {"label": a["label"], "cash": round(a["cash"]), "value": round(value),
+        out[key] = {"label": engine.ACCOUNTS.get(key, a["label"]), "joined": a.get("joined"),
+                    "cash": round(a["cash"]), "value": round(value),
                     "pnl": round(value - C.START_CASH), "pnl_pct": round(value / C.START_CASH - 1, 4),
                     "positions": sorted(pos, key=lambda p: -p["value"]),
                     "pending": [{**o, "name": name_of(o["code"])} for o in a["pending"]],
@@ -117,7 +118,16 @@ def account_view(st, prices):
 
 
 # ---------------------------------------------------------------- 產生網站
+def check_player_gate():
+    """玩家的 GitHub 帳號要同時寫在 sim.yml 的 if 名單裡，不然他開的 issue 根本不會觸發下單。"""
+    wf = (ROOT / ".github" / "workflows" / "sim.yml").read_text(encoding="utf-8")
+    for k, p in C.PLAYERS.items():
+        if p.get("github") and f'"{p["github"]}"' not in wf:
+            print(f"::warning::玩家 {k} 的 GitHub 帳號 {p['github']} 不在 sim.yml 的 if 名單裡，他送的單不會被處理")
+
+
 def build_site(with_history=True):
+    check_player_gate()
     st = engine.get_state()
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -134,6 +144,8 @@ def build_site(with_history=True):
         "accounts": account_view(st, prices), "ai": st["ai"], "status": st["status"],
         "start_date": st["start_date"], "last_processed": st["last_processed"],
         "built": engine.now_str(), "repo": REPO,
+        "players": [{"key": k, "label": p["label"], "short": p.get("short") or p["label"], "github": p.get("github")}
+                    for k, p in C.PLAYERS.items()],
         "config": {"start_cash": C.START_CASH, "top_n": C.AI_TOP_N, "rebalance": C.AI_REBALANCE_DAYS,
                    "benchmark": C.BENCHMARK, "discount": C.COMMISSION_DISCOUNT,
                    "commission": C.COMMISSION_RATE, "min_fee": C.COMMISSION_MIN,
@@ -175,11 +187,21 @@ def build_dca():
 
 
 # ---------------------------------------------------------------- GitHub issue 下單
+def order_rights(author, owner):
+    """issue 作者可以動哪幾本存摺。擁有者：全部玩家；登記過的玩家：只有自己那本；其他人：沒有。"""
+    a = (author or "").strip().lower()
+    if a and a == (owner or "").strip().lower():
+        return True, list(C.PLAYERS)
+    mine = [k for k, p in C.PLAYERS.items() if p.get("github") and p["github"].lower() == a]
+    return False, mine
+
+
 def handle_order():
     author, owner = os.environ.get("ISSUE_AUTHOR", ""), os.environ.get("REPO_OWNER", "")
     body = os.environ.get("ISSUE_BODY", "")
-    if not author or author != owner:
-        RESULT.write_text("只有 repo 擁有者可以下單，這個 issue 不處理。", encoding="utf-8")
+    is_owner, allowed = order_rights(author, owner)
+    if not allowed:
+        RESULT.write_text("只有 repo 擁有者和登記過的玩家可以下單，這個 issue 不處理。", encoding="utf-8")
         return False
     m = re.search(r"\{.*?\}", body, re.S)
     try:
@@ -188,17 +210,25 @@ def handle_order():
             raise ValueError("找不到下單內容（要有一段 {...} 的 JSON）")
         act = cmd.get("action")
         if act in ("buy", "sell"):
+            acct = str(cmd.get("account") or ("me" if is_owner else allowed[0]))
+            if acct not in allowed:
+                if is_owner:
+                    raise ValueError(f"沒有這本玩家存摺：{acct}")
+                raise ValueError(f"你只能幫自己的存摺（{C.PLAYERS[allowed[0]]['label']}）下單。"
+                                 "請在網站「我的帳戶」上方切換到自己的存摺再送一次。")
             engine.update()  # 先把帳本推進到最新（例如賣出前確認持股）
-            engine.place_order(act, cmd.get("code", ""), cmd.get("shares", 0), cmd.get("note", ""))
-            msg = (f"✅ 已收到預約單：{'買進' if act == 'buy' else '賣出'} {name_of(str(cmd['code']))}"
-                   f"（{cmd['code']}）{int(cmd['shares']):,} 股。下一個交易日開盤成交。")
+            engine.place_order(act, cmd.get("code", ""), cmd.get("shares", 0), cmd.get("note", ""), account=acct)
+            msg = (f"✅ 已收到「{C.PLAYERS[acct]['label']}」的預約單：{'買進' if act == 'buy' else '賣出'} "
+                   f"{name_of(str(cmd['code']))}（{cmd['code']}）{int(cmd['shares']):,} 股。下一個交易日開盤成交。")
         elif act == "cancel":
             oid = str(cmd.get("id", ""))
             if not re.fullmatch(r"[0-9a-f]{6,12}", oid):
                 raise ValueError("預約單編號格式不對")
-            engine.cancel_order(oid)
-            msg = f"✅ 已取消預約單 {oid}。"
+            acct = engine.cancel_order(oid, accounts=allowed)
+            msg = f"✅ 已取消「{C.PLAYERS[acct]['label']}」的預約單 {oid}。"
         elif act == "ai":
+            if not is_owner:
+                raise ValueError("只有 repo 擁有者可以叫 AI 重新選股")
             engine.update(force_ai=True)
             st = engine.get_state()
             picks = [p["name"] for p in st["ai"]["picks"] if p["chosen"]]

@@ -46,9 +46,22 @@ const PAGES = ["overview", "market", "ai", "me", "learn"];
 const SUBS = ["dca", "lab", "quiz", "glossary", "guide"];
 let route = { page: "overview", sub: "dca" };
 let dirty = new Set();
+let renderedPlayer = null;
 
 const nameOf = (c) => (c === "TAIEX" ? "加權指數" : S?.names?.[c] || Q[c]?.name || c);
 const sectorOf = (c) => (c === "TAIEX" ? "指數" : SECTOR_OF[c] || (c.startsWith("00") ? "ETF" : ""));
+
+// 存摺：AI、每位玩家、0050。顏色跟著存摺走（不跟排名），玩家清單來自 config.PLAYERS
+const SERIES = { ai: "--s-ai", me: "--s-me", p2: "--s-p2", bench: "--s-bench" };
+const players = () => S.players || [{ key: "me", label: "我的帳戶", short: "我" }];
+const acctKeys = () => ["ai", ...players().map((p) => p.key), "bench"].filter((k) => S.accounts[k]);
+const colorOf = (k) => SERIES[k] || "--s-bench";
+const playerOf = (k) => players().find((p) => p.key === k);
+const shortOf = (k) => (k === "ai" ? "AI" : k === "bench" ? S.config.benchmark : playerOf(k)?.short || k);
+function curPlayer() {  // 「我的帳戶」頁現在看的是哪一本：網址 #me/p2 優先，其次是上次選的
+  const want = (route.page === "me" && route.player) || store.get("player", "me");
+  return playerOf(want) && S.accounts[want] ? want : players()[0].key;
+}
 const issueURL = (title, cmd, extra = "") => `https://github.com/${S.repo}/issues/new?title=${encodeURIComponent("[模擬] " + title)}&body=${encodeURIComponent(
   "這是給模擬交易機器人的指令。直接按下方綠色按鈕送出就好，不用改內容。\n" + extra + "\n```json\n" + JSON.stringify(cmd) + "\n```\n")}`;
 
@@ -207,7 +220,7 @@ function parseHash() {
   let [page, sub] = h.split("/");
   if (!PAGES.includes(page)) page = "overview";
   if (page === "learn" && !SUBS.includes(sub)) sub = store.get("learnSub", "dca");
-  return { page, sub: SUBS.includes(sub) ? sub : route.sub };
+  return { page, sub: SUBS.includes(sub) ? sub : route.sub, player: page === "me" && sub ? sub : null };
 }
 function legacyHash() {
   // 舊版用 localStorage 的 tab 記住分頁；第一次進來時轉成新的網址
@@ -221,6 +234,7 @@ function go() {
   const prev = route.page;
   route = parseHash();
   if (route.page === "learn") store.set("learnSub", route.sub);
+  if (route.page === "me" && route.player && /^[a-z0-9_]{1,20}$/.test(route.player)) store.set("player", route.player);
   for (const p of PAGES) {
     const el = $("#page-" + p);
     el.hidden = p !== route.page;
@@ -230,13 +244,14 @@ function go() {
   $$("#learnNav a").forEach((a) => (a.dataset.sub === route.sub ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $$(".sub").forEach((el) => (el.hidden = el.dataset.sub !== route.sub));
   if (prev !== route.page) window.scrollTo(0, 0);
-  const titles = { overview: "", market: "市場", ai: "AI", me: "我的帳戶", learn: "學習" };
+  const titles = { overview: "", market: "市場", ai: "AI", me: (S && S.accounts[curPlayer()]?.label) || "我的帳戶", learn: "學習" };
   document.title = (titles[route.page] ? titles[route.page] + "・" : "") + "百萬模擬存摺";
   renderRoute();
 }
 function renderRoute() {
   if (!S) return;
   const key = route.page === "learn" ? "learn/" + route.sub : route.page;
+  if (route.page === "me" && renderedPlayer !== curPlayer()) dirty.add("me");  // 切換到別本存摺
   if (dirty.has(key)) {
     dirty.delete(key);
     ({ overview: renderOverview, market: renderMarket, ai: renderAI, me: renderMe }[route.page] || (() => renderLearn(route.sub)))();
@@ -319,18 +334,21 @@ function tradesHTML(a) {
 }
 
 // ================================================================ 總覽
-const ACCTS = [["ai", "--s-ai"], ["me", "--s-me"], ["bench", "--s-bench"]];
 function renderOverview() {
-  const A = S.accounts;
-  const hasData = A.bench.equity.length > 0;
-  const leader = hasData ? ACCTS.map(([k]) => k).reduce((a, b) => (A[b].value > A[a].value ? b : a)) : null;
-  $("#accounts").innerHTML = ACCTS.map(([k, cv]) => {
-    const a = A[k];
+  const A = S.accounts, keys = acctKeys();
+  const hasData = keys.some((k) => A[k].equity.length > 0);
+  const leader = hasData ? keys.reduce((a, b) => (A[b].value > A[a].value ? b : a)) : null;
+  const box = $("#accounts");
+  box.classList.toggle("many", keys.length > 3);
+  box.style.setProperty("--n-acct", keys.length);
+  box.innerHTML = keys.map((k) => {
+    const a = A[k], cv = colorOf(k);
     return `<article class="acct" aria-label="${esc(a.label)}">
       <p class="acct-name"><i class="sw ${k}" style="background:var(${cv})"></i>${esc(a.label)}</p>
       <p class="acct-value">${money(a.value)}</p>
       <p class="acct-row"><span>現金 <span class="num">${money(a.cash)}</span></span><span class="pill sm ${sign(a.pnl)}">${pct(a.pnl_pct)}</span></p>
       ${allocHTML(a, cv)}
+      ${a.joined && a.joined > S.start_date ? `<p class="joined">${ymd(a.joined)} 收盤後加入</p>` : ""}
       ${k === leader && a.pnl !== 0 ? `<span class="lead">領先</span>` : ""}
     </article>`;
   }).join("");
@@ -340,28 +358,31 @@ function renderOverview() {
   $("#equityChart").parentElement.hidden = !hasData;
   $('.ranges[data-for="equityChart"]').hidden = !hasData;
   if (hasData) {
-    const labels = [S.start_date, ...A.bench.equity.map((e) => e.date)];
-    const ser = (k) => [S.config.start_cash, ...A[k].equity.map((e) => e.value)];
-    drawChart("equityChart", { type: "line", data: { labels, datasets: [
-      line("AI 帳戶", ser("ai"), css("--s-ai")),
-      line("我的帳戶", ser("me"), css("--s-me")),
-      line(A.bench.label, ser("bench"), css("--s-bench"), { borderDash: [6, 4] }),
-    ] }, options: baseOptions((v) => (v / 10000).toFixed(1) + " 萬", { zoom: true }) });
+    // 用日期對齊：比較晚加入的玩家，從加入那天的 100 萬開始畫
+    const labels = [S.start_date, ...[...new Set(keys.flatMap((k) => A[k].equity.map((e) => e.date)))].sort()];
+    const ser = (k) => {
+      const m = new Map(A[k].equity.map((e) => [e.date, e.value]));
+      const from = A[k].joined && A[k].joined > S.start_date ? A[k].joined : S.start_date;
+      return labels.map((d) => m.get(d) ?? (d === from ? S.config.start_cash : null));
+    };
+    drawChart("equityChart", { type: "line", data: { labels, datasets: keys.map((k) =>
+      line(A[k].label, ser(k), css(colorOf(k)), k === "bench" ? { borderDash: [6, 4] } : {})) },
+    options: baseOptions((v) => (v / 10000).toFixed(1) + " 萬", { zoom: true }) });
     setupRanges("equityChart", labels);
   } else {
-    const pend = ACCTS.reduce((n, [k]) => n + A[k].pending.length, 0);
+    const pend = keys.reduce((n, k) => n + A[k].pending.length, 0);
     $("#equityEmptyText").textContent = pend
       ? `已經有 ${pend} 張預約單在排隊，下一個交易日開盤成交，當天 16:17 結算後就會開始畫線。`
       : "預約單在下一個交易日開盤成交，當天 16:17 結算後，這裡就會開始畫線。";
   }
 
   // 接下來
-  const pendCount = Object.fromEntries(ACCTS.map(([k]) => [k, A[k].pending.length]));
-  const totalPend = pendCount.ai + pendCount.me + pendCount.bench;
+  const pendOf = (k) => A[k].pending.length;
+  const totalPend = keys.reduce((n, k) => n + pendOf(k), 0);
   const d = S.config.days_to_rebalance;
   const items = [];
-  if (totalPend) items.push(["下個開盤", `${totalPend} 張預約單成交`, `AI ${pendCount.ai} 張・我 ${pendCount.me} 張・0050 ${pendCount.bench} 張，用開盤價成交`]);
-  items.push(["每天 16:17", "自動結算", `成交、配息、更新三本存摺。上次結算：${md(S.last_processed)}`]);
+  if (totalPend) items.push(["下個開盤", `${totalPend} 張預約單成交`, keys.filter(pendOf).map((k) => `${shortOf(k)}：${pendOf(k)} 張`).join("・") + "，用開盤價成交"]);
+  items.push(["每天 16:17", "自動結算", `成交、配息、更新 ${keys.length} 本存摺。上次結算：${md(S.last_processed)}`]);
   items.push([d === null ? "第一次" : d === 0 ? "下次結算" : `${d} 個交易日後`, "AI 重新選股", `每 ${S.config.rebalance} 個交易日一次`]);
   items.push(["盤中", "每 30 分鐘更新報價", "GitHub 排程有時會晚幾分鐘"]);
   $("#timeline").innerHTML = items.map(([w, t, s]) => `<li><span class="when">${esc(w)}</span><span class="what">${esc(t)}<small>${esc(s)}</small></span></li>`).join("");
@@ -436,7 +457,7 @@ function drawLongChart(id, code, h, { initial = "1年", statsEl = null, cmp = nu
   }
   if (markers && code !== "TAIEX" && !cmp) {
     const idx = new Map(h.d.map((d, i) => [d, i]));
-    for (const [k, cv, who] of [["ai", "--s-ai", "AI"], ["me", "--s-me", "我"]]) {
+    for (const [k, cv, who] of acctKeys().filter((k) => k !== "bench").map((k) => [k, colorOf(k), shortOf(k)])) {
       for (const side of ["buy", "sell"]) {
         const pts = new Array(n).fill(null);
         let any = false;
@@ -504,10 +525,18 @@ function renderAI() {
 }
 
 // ================================================================ 我的帳戶
+const ORDER_HELP = "按下後會打開已經填好的 GitHub 頁面，按綠色的 <strong>Create</strong> 就送出了（要先登入 GitHub）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。";
 function renderMe() {
-  const a = S.accounts.me;
+  const k = curPlayer(), a = S.accounts[k], pl = playerOf(k);
+  if (renderedPlayer && renderedPlayer !== k) $("#orderMsg").textContent = "";
+  renderedPlayer = k;
+  $("#playerSeg").innerHTML = players().length > 1 ? players().map((p) => `<a href="#me/${esc(p.key)}"${p.key === k ? ' aria-current="page"' : ""}><i class="sw" style="background:var(${colorOf(p.key)})" aria-hidden="true"></i>${esc(p.label)}</a>`).join("") : "";
+  $("#h-me").textContent = a.label;
   $("#meSub").textContent = `總值 ${money(a.value)} 元・現金 ${money(a.cash)} 元・持股 ${a.positions.length} 檔・${pct(a.pnl_pct)}`;
-  $("#meAlloc").innerHTML = allocHTML(a, "--s-me");
+  $("#orderHelp").innerHTML = pl?.github
+    ? `按下後會打開已經填好的 GitHub 頁面。用 GitHub 帳號 <strong>${esc(pl.github)}</strong> 登入，按綠色的 <strong>Create</strong> 就送出了（repo 擁有者也可以代送）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。`
+    : ORDER_HELP;
+  $("#meAlloc").innerHTML = allocHTML(a, colorOf(k));
   $("#meHoldings").innerHTML = holdingsHTML(a);
   $("#mePending").innerHTML = pendingHTML(a, true);
   $("#meTrades").innerHTML = tradesHTML(a);
@@ -515,7 +544,8 @@ function renderMe() {
   estimate();
 }
 async function renderJournal() {
-  const trades = S.accounts.me.trades.filter((t) => t.side === "buy" || t.side === "sell");
+  const k = curPlayer();
+  const trades = S.accounts[k].trades.filter((t) => t.side === "buy" || t.side === "sell");
   const box = $("#journal");
   if (!trades.length) {
     box.innerHTML = `<div class="empty-state"><p class="empty-title">還沒有交易</p><p>下單時寫下理由。成交之後，這裡會幫你追蹤：當初的判斷，有沒有贏過「買 0050 放著」。</p><button class="btn btn-secondary" type="button" data-focus-order>填第一張預約單</button></div>`;
@@ -524,6 +554,7 @@ async function renderJournal() {
   const codes = [...new Set([...trades.map((t) => t.code), "0050"])];
   const H = {};
   await Promise.all(codes.map((c) => loadHist(c).then((h) => (H[c] = h)).catch(() => {})));
+  if (k !== curPlayer()) return;  // 讀資料時已經切到別本存摺
   const closeAt = (c, d) => { const h = H[c]; if (!h) return null; let v = null; for (let i = 0; i < h.d.length && h.d[i] <= d; i++) v = h.c[i]; return v; };
   const b0Now = Q["0050"]?.price;
   box.innerHTML = `<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>日期</th><th>動作</th><th>股票與理由</th><th class="r">之後漲跌</th><th class="r">同期 0050</th><th>結果</th></tr></thead><tbody>` +
@@ -563,7 +594,7 @@ function estimate() {
   if (!q) { box.innerHTML = `${esc(name)}：沒有最新報價，成交時用開盤價計算。`; return; }
   const amt = o.shares * q.price, fee = feeOf(amt);
   const tax = o.side === "sell" ? Math.floor(amt * (o.code.startsWith("00") ? S.config.tax_etf : S.config.tax_stock)) : 0;
-  const me = S.accounts.me, held = me.positions.find((p) => p.code === o.code)?.shares || 0;
+  const me = S.accounts[curPlayer()], held = me.positions.find((p) => p.code === o.code)?.shares || 0;
   box.innerHTML = `<b>${esc(name)}</b> 最近價 <b>${price(q.price)}</b> 元，${money(o.shares)} 股約 <b>${money(amt)}</b> 元。<br>` +
     (o.side === "sell" ? `手續費 ${fee} 元、證交稅 ${tax} 元，實拿約 <b>${money(amt - fee - tax)}</b> 元。` : `手續費 ${fee} 元，總共約 <b>${money(amt + fee)}</b> 元。`) +
     (o.side === "buy" && amt + fee > me.cash ? `<br><span class="up">現金只有 ${money(me.cash)} 元，不夠。</span>` : "") +
@@ -575,18 +606,19 @@ function submitOrder(ev) {
   const fail = (msg, field) => { err.textContent = msg; $("#orderForm")[field]?.focus(); };
   if (!o.code) return fail(o.raw ? `找不到「${o.raw}」，請輸入股票代號（例如 2330）。` : "請輸入股票代號或名稱。", "code");
   if (!(o.shares > 0)) return fail("請輸入股數（至少 1 股）。", "shares");
-  const me = S.accounts.me, q = Q[o.code];
+  const k = curPlayer(), me = S.accounts[k], q = Q[o.code];
   if (o.side === "sell" && (me.positions.find((p) => p.code === o.code)?.shares || 0) < o.shares) return fail("持股不夠，不能賣這麼多。", "shares");
   if (o.side === "buy" && q && o.shares * q.price + feeOf(o.shares * q.price) > me.cash) return fail(`現金只有 ${money(me.cash)} 元，不夠買這麼多。`, "shares");
   err.textContent = "";
   const name = nameOf(o.code);
-  const url = issueURL(`${SIDE[o.side]} ${name} ${o.shares} 股`, { action: o.side, code: o.code, shares: o.shares, note: o.note }, `${SIDE[o.side]} ${name}（${o.code}）${o.shares} 股`);
+  const who = k === "me" ? "" : shortOf(k) + "：";
+  const url = issueURL(`${who}${SIDE[o.side]} ${name} ${o.shares} 股`, { action: o.side, account: k, code: o.code, shares: o.shares, note: o.note }, `${who}${SIDE[o.side]} ${name}（${o.code}）${o.shares} 股`);
   window.open(url, "_blank", "noopener");
   const track = `https://github.com/${S.repo}/issues?q=${encodeURIComponent("is:issue [模擬]")}`;
   $("#orderMsg").innerHTML = `已打開 GitHub。按 <b>Create</b> 送出後，大約 1–3 分鐘處理完，這裡會出現在「等待成交的預約單」。<a href="${track}" target="_blank" rel="noopener">查看處理進度 ›</a>`;
 }
 function prefillOrder(side, code) {
-  location.hash = "#me";
+  location.hash = "#me/" + curPlayer();
   requestAnimationFrame(() => {
     const f = $("#orderForm");
     f.side.value = side; f.code.value = code; f.shares.value = "";
@@ -728,7 +760,7 @@ function showLab() {
   $("#labLesson").innerHTML = `<p>這段期間 AI 總共付了 <strong>${money(r.fees)} 元</strong>手續費和稅，${b.years.length} 年裡有 <strong>${lose} 年</strong>輸給 0050。</p>` +
     (ex ? `<p>你拿掉了後來才大漲的股票（${LAB.later_winners.map(esc).join("、")}），AI 也只用剩下的股票重新訓練。成績變差多少，就是「用今天的名單回測」被<strong>倖存者偏差</strong>灌水的部分。</p>`
       : `<p>注意：股票池是用<strong>今天</strong>的大型股名單，裡面有後來才大漲的公司（例如世芯、奇鋐、緯穎），當年的 AI 不可能知道。打開上面的開關比較看看。</p>`) +
-    `<p>一直換設定、只留成績最好的那組，大多只是挑到運氣好的組合（<strong>過度擬合</strong>），用在未來通常會變差。真正的考驗是首頁那三本存摺。</p>`;
+    `<p>一直換設定、只留成績最好的那組，大多只是挑到運氣好的組合（<strong>過度擬合</strong>），用在未來通常會變差。真正的考驗是首頁那幾本存摺。</p>`;
 }
 
 // ---- 猜漲跌
@@ -880,12 +912,12 @@ function renderGloss() {
 // ---- 給 AI 小老師的帳戶摘要
 function accountSummary() {
   const A = S.accounts, lines = [`資料日期：結算到 ${S.last_processed}，報價 ${M.fetched}（起始日 ${S.start_date}，每本 100 萬）`];
-  for (const k of ["ai", "me", "bench"]) {
+  for (const k of acctKeys()) {
     const a = A[k];
     lines.push(`\n【${a.label}】總值 ${money(a.value)} 元（${pct(a.pnl_pct)}），現金 ${money(a.cash)} 元`);
     for (const p of a.positions) lines.push(`- ${p.name}(${p.code}) ${p.shares} 股，成本 ${p.cost}，現價 ${p.price}，市值 ${money(p.value)}，損益 ${pct(p.pnl_pct)}`);
     for (const o of a.pending) lines.push(`- 預約單：${SIDE[o.side]} ${o.name} ${o.shares ? o.shares + " 股" : "約 " + o.value + " 元"}${o.note ? "（理由：" + o.note + "）" : ""}`);
-    if (k === "me") for (const t of a.trades.slice(0, 5)) if (t.note) lines.push(`- 最近交易 ${t.date} ${SIDE[t.side]} ${t.name}，理由：${t.note}`);
+    if (playerOf(k)) for (const t of a.trades.slice(0, 5)) if (t.note) lines.push(`- 最近交易 ${t.date} ${SIDE[t.side]} ${t.name}，理由：${t.note}`);
   }
   const picks = (S.ai.picks || []).filter((p) => p.chosen).map((p) => p.name).join("、");
   if (picks) lines.push(`\nAI 最近一次選股：${picks}`);
@@ -932,7 +964,8 @@ async function drawSheetChart(code, h) {
 }
 function mineHTML(code) {
   const out = [];
-  for (const [k, who] of [["me", "你"], ["ai", "AI"]]) {
+  for (const [k, who] of [...players().map((p) => [p.key, p.key === "me" ? "你" : p.short]), ["ai", "AI"]]) {
+    if (!S.accounts[k]) continue;
     const p = S.accounts[k].positions.find((x) => x.code === code);
     if (p) out.push(`<span><b>${who}持有 ${money(p.shares)} 股</b>・成本 ${price(p.cost)}・損益 <span class="${sign(p.pnl)}">${signed(p.pnl)} 元（${pct(p.pnl_pct)}）</span></span>`);
   }

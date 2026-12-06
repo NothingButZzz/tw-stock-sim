@@ -31,11 +31,13 @@ concurrency:
 
 jobs:
   build:
-    # issue 只處理 repo 擁有者開的、標題以 [模擬] 開頭的；其他事件照常跑
+    # issue 只處理標題以 [模擬] 開頭、由 repo 擁有者或登記過的玩家開的；其他事件照常跑
+    # 玩家名單要和 config.py 的 PLAYERS 一致（產生網站時會檢查）；誰能動哪本存摺由 site_build.py 決定
     if: >-
       github.event_name != 'issues' ||
-      (github.event.issue.user.login == github.repository_owner &&
-       startsWith(github.event.issue.title, '[模擬]'))
+      (startsWith(github.event.issue.title, '[模擬]') &&
+       (github.event.issue.user.login == github.repository_owner ||
+        contains(fromJSON('["soniakuo123"]'), github.event.issue.user.login)))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

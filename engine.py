@@ -4,7 +4,7 @@
   - 所有下單都是「預約單」，在下一個交易日的開盤價成交
   - 每次成交照台股規則扣手續費、證交稅
   - 除息日自動把股利匯進現金（股利 >= 2 萬元扣 2.11% 二代健保）
-  - 三個帳戶：AI（模型自己操作）、我（你自己下單）、0050（第一天全部買 0050 放著）
+  - 帳戶：AI（模型自己操作）、每位玩家各一本（config.PLAYERS，自己下單）、0050（第一天全部買 0050 放著）
 """
 import datetime as dt
 import re
@@ -19,7 +19,8 @@ import model
 from ledger import Account, load_state, save_state, name_of, commission, sell_tax
 
 LOCK = threading.RLock()
-ACCOUNTS = {"ai": "AI 帳戶", "me": "我的帳戶", "bench": f"買 {C.BENCHMARK} 放著"}
+assert not {"ai", "bench"} & set(C.PLAYERS), "玩家的 key 不能叫 ai 或 bench"
+ACCOUNTS = {"ai": "AI 帳戶", **{k: p["label"] for k, p in C.PLAYERS.items()}, "bench": f"買 {C.BENCHMARK} 放著"}
 
 PIPELINE = [
     ("fetch", "下載最新股價", f"從 Yahoo 抓 50 檔大型股從 {C.AI_TRAIN_START[:4]} 年到今天的還原股價"),
@@ -43,7 +44,18 @@ def get_state():
         if st is None:
             st = _init_state()
             save_state(st)
+        _ensure_accounts(st)
         return st
+
+
+def _ensure_accounts(st):
+    """config 新增玩家時，幫舊帳本補一本新的 100 萬存摺，從目前結算到的那天開始算。
+    這裡不存檔：下一次結算或下單時會跟著存進 state.json。"""
+    accts = st["accounts"]
+    for k, label in ACCOUNTS.items():
+        if k not in accts:
+            accts[k] = {**Account.new(label), "joined": st["last_processed"]}
+    st["accounts"] = {**{k: accts[k] for k in ACCOUNTS}, **{k: v for k, v in accts.items() if k not in ACCOUNTS}}
 
 
 def _init_state():
@@ -207,7 +219,9 @@ def _ai_decide(st):
 
 
 # ---------------------------------------------------------------- 手動下單
-def place_order(side, code, shares, note=""):
+def place_order(side, code, shares, note="", account="me"):
+    if account not in C.PLAYERS:
+        raise ValueError(f"沒有這本存摺：{account}")
     code = str(code).strip().upper().replace(".TWO", "").replace(".TW", "")
     if not re.fullmatch(r"\d{4,6}[A-Z]?", code):
         raise ValueError(f"股票代號格式不對：{code}")
@@ -218,22 +232,25 @@ def place_order(side, code, shares, note=""):
     data.yahoo_symbol(code)  # 確認代號存在
     with LOCK:
         st = get_state()
-        a = Account(st["accounts"]["me"])
+        a = Account(st["accounts"][account])
         if side == "sell" and a.d["positions"].get(code, 0) < shares:
-            raise ValueError(f"你只有 {a.d['positions'].get(code, 0)} 股 {name_of(code)}")
+            raise ValueError(f"{C.PLAYERS[account]['label']}只有 {a.d['positions'].get(code, 0)} 股 {name_of(code)}")
         a.queue(side, code, shares=shares, note=note)
         save_state(st)
 
 
-def cancel_order(order_id):
+def cancel_order(order_id, accounts=("me",)):
+    """只在 accounts 這幾本存摺裡找這張預約單（玩家只能取消自己的單）。回傳是哪一本。"""
     with LOCK:
         st = get_state()
-        pend = st["accounts"]["me"]["pending"]
-        keep = [o for o in pend if o.get("id") != order_id]
-        if len(keep) == len(pend):
-            raise ValueError(f"找不到編號 {order_id} 的預約單（可能已經成交或取消了）")
-        st["accounts"]["me"]["pending"] = keep
-        save_state(st)
+        for k in accounts:
+            pend = st["accounts"][k]["pending"]
+            keep = [o for o in pend if o.get("id") != order_id]
+            if len(keep) < len(pend):
+                st["accounts"][k]["pending"] = keep
+                save_state(st)
+                return k
+        raise ValueError(f"找不到編號 {order_id} 的預約單（可能已經成交或取消了）")
 
 
 def estimate_cost(side, code, shares, price):
