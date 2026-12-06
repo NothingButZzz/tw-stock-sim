@@ -78,6 +78,27 @@
    "income": [],
    "equity": []
   },
+  "p2": {
+   "label": "玩家 2",
+   "cash": 1000000,
+   "positions": {},
+   "cost": {},
+   "pending": [
+    {
+     "id": "f3591eb8",
+     "side": "buy",
+     "code": "6669",
+     "shares": 200,
+     "value": null,
+     "note": "",
+     "placed": "2026-12-06"
+    }
+   ],
+   "trades": [],
+   "income": [],
+   "equity": [],
+   "joined": "2026-12-04"
+  },
   "bench": {
    "label": "買 0050 放著",
    "cash": 1000000,
@@ -697,6 +718,6 @@
   "busy": false,
   "message": "已更新到 2026-12-04",
   "error": "",
-  "updated_at": "2026-12-06 19:38"
+  "updated_at": "2026-12-06 19:49"
  }
 }
