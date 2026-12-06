@@ -160,7 +160,8 @@ function setupRanges(chartId, dates, initial = "全部", onChange = null) {
   const first = new Date(dates[0]), last = new Date(dates[dates.length - 1]);
   const months = (last - first) / (30.4 * 864e5);
   const opts = RANGES.filter(([, m]) => m === 0 || m < months * 1.15);
-  box.innerHTML = opts.map(([l]) => `<button type="button" data-r="${l}" aria-pressed="false">${l}</button>`).join("");
+  // 只剩「全部」一個選項時就不顯示（例如資料只有幾天）
+  box.innerHTML = opts.length > 1 ? opts.map(([l]) => `<button type="button" data-r="${l}" aria-pressed="false">${l}</button>`).join("") : "";
   const apply = (label) => {
     const m = RANGES.find((r) => r[0] === label)[1], c = charts[chartId];
     if (!c) return;
@@ -300,18 +301,18 @@ function holdingsHTML(a) {
 }
 function pendingHTML(a, cancellable) {
   if (!a.pending.length) return "";
-  return `<h3 class="sub-title">等待成交的預約單</h3><div class="table-wrap"><table class="table"><thead><tr><th>動作</th><th>股票</th><th class="r">數量</th><th>理由</th>${cancellable ? "<th></th>" : ""}</tr></thead><tbody>` +
-    a.pending.map((o) => `<tr><td class="${o.side === "buy" ? "up" : "down"} nowrap">${SIDE[o.side]}</td><td class="nowrap">${esc(o.name)}<br><small>${esc(o.code)}</small></td>
-      <td class="r nowrap">${o.shares ? money(o.shares) + " 股" : o.value === "all" ? "全部現金" : "約 " + money(o.value) + " 元"}</td>
-      <td><small>${esc(o.note)}</small></td>${cancellable ? `<td class="nowrap"><a target="_blank" rel="noopener" href="${issueURL(`取消預約單 ${o.id}`, { action: "cancel", id: o.id }, `取消：${SIDE[o.side]} ${o.name} ${o.shares} 股`)}">取消</a></td>` : ""}</tr>`).join("") +
+  return `<h3 class="sub-title">等待成交的預約單</h3><div class="table-wrap"><table class="table stack-sm"><thead><tr><th>動作</th><th>股票</th><th class="r">數量</th><th>理由</th>${cancellable ? "<th></th>" : ""}</tr></thead><tbody>` +
+    a.pending.map((o) => `<tr><td class="${o.side === "buy" ? "up" : "down"} nowrap">${SIDE[o.side]}</td><td class="nowrap main">${esc(o.name)} <small>${esc(o.code)}</small></td>
+      <td class="r nowrap" data-label="數量">${o.shares ? money(o.shares) + " 股" : o.value === "all" ? "全部現金" : "約 " + money(o.value) + " 元"}</td>
+      <td class="note"><small>${esc(o.note)}</small></td>${cancellable ? `<td class="nowrap"><a target="_blank" rel="noopener" href="${issueURL(`取消預約單 ${o.id}`, { action: "cancel", id: o.id }, `取消：${SIDE[o.side]} ${o.name} ${o.shares} 股`)}">取消</a></td>` : ""}</tr>`).join("") +
     `</tbody></table></div><p class="card-note">下一個交易日開盤價成交。</p>`;
 }
 function tradesHTML(a) {
   if (!a.trades.length) return `<p class="card-note">還沒有交易紀錄。</p>`;
-  return `<div class="table-wrap"><table class="table"><thead><tr><th>日期</th><th>動作</th><th>股票</th><th class="r">股數</th><th class="r">價格</th><th class="r">手續費＋稅</th><th class="r">實現損益</th></tr></thead><tbody>` +
+  return `<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>日期</th><th>動作</th><th>股票</th><th class="r">股數</th><th class="r">價格</th><th class="r">手續費＋稅</th><th class="r">實現損益</th></tr></thead><tbody>` +
     a.trades.map((t) => `<tr><td class="nowrap">${md(t.date)}</td><td class="${t.side.startsWith("buy") ? "up" : "down"} nowrap">${SIDE[t.side]}</td>
-      <td>${esc(t.name)}${t.note ? `<br><small>${esc(t.note)}</small>` : ""}</td><td class="r">${money(t.shares)}</td><td class="r">${price(t.price)}</td>
-      <td class="r">${money(t.fee + t.tax)}</td><td class="r ${sign(t.realized_pnl || 0)}">${t.realized_pnl != null ? signed(t.realized_pnl) : ""}</td></tr>`).join("") +
+      <td class="main">${esc(t.name)}${t.note ? `<br><small>${esc(t.note)}</small>` : ""}</td><td class="r" data-label="股數">${money(t.shares)}</td><td class="r" data-label="價格">${price(t.price)}</td>
+      <td class="r" data-label="手續費＋稅">${money(t.fee + t.tax)}</td><td class="r ${sign(t.realized_pnl || 0)}" data-label="實現損益">${t.realized_pnl != null ? signed(t.realized_pnl) : "—"}</td></tr>`).join("") +
     `</tbody></table></div>` + (a.income.length ? `<h3 class="sub-title">股利與分割</h3><div class="table-wrap"><table class="table"><tbody>` +
     a.income.map((x) => `<tr><td class="nowrap">${md(x.date)}</td><td>${esc(x.name)}</td><td>${x.type === "dividend" ? `每股 ${x.per_share} 元 × ${money(x.shares)} 股` : `1 股變 ${x.ratio} 股`}</td>
       <td class="r up">${x.type === "dividend" ? "+" + money(x.amount) : ""}</td></tr>`).join("") + `</tbody></table></div>` : "");
@@ -520,19 +521,22 @@ async function renderJournal() {
     box.innerHTML = `<div class="empty-state"><p class="empty-title">還沒有交易</p><p>下單時寫下理由。成交之後，這裡會幫你追蹤：當初的判斷，有沒有贏過「買 0050 放著」。</p><button class="btn btn-secondary" type="button" data-focus-order>填第一張預約單</button></div>`;
     return;
   }
-  let bench = null;
-  try { bench = await loadHist("0050"); } catch {}
-  const benchAt = (d) => { if (!bench) return null; let v = null; for (let i = 0; i < bench.d.length && bench.d[i] <= d; i++) v = bench.c[i]; return v; };
+  const codes = [...new Set([...trades.map((t) => t.code), "0050"])];
+  const H = {};
+  await Promise.all(codes.map((c) => loadHist(c).then((h) => (H[c] = h)).catch(() => {})));
+  const closeAt = (c, d) => { const h = H[c]; if (!h) return null; let v = null; for (let i = 0; i < h.d.length && h.d[i] <= d; i++) v = h.c[i]; return v; };
   const b0Now = Q["0050"]?.price;
-  box.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>日期</th><th>動作</th><th>股票與理由</th><th class="r">之後漲跌</th><th class="r">同期 0050</th><th>結果</th></tr></thead><tbody>` +
+  box.innerHTML = `<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>日期</th><th>動作</th><th>股票與理由</th><th class="r">之後漲跌</th><th class="r">同期 0050</th><th>結果</th></tr></thead><tbody>` +
     trades.map((t) => {
-      const now = Q[t.code]?.price, r = now ? now / t.price - 1 : null;
-      const b = benchAt(t.date), br = b && b0Now ? b0Now / b - 1 : null;
+      const now = Q[t.code]?.price, base = closeAt(t.code, t.date) ?? t.price;
+      const r = now ? now / base - 1 : null;
+      const b = closeAt("0050", t.date), br = b && b0Now ? b0Now / b - 1 : null;
       let verdict = "—";
-      if (r != null) verdict = t.side === "buy" ? (br == null ? "" : r > br ? "贏過大盤" : "輸給大盤") : r < 0 ? "賣得好：之後跌了" : "賣早了：之後又漲";
+      if (r != null && t.side === "buy") verdict = br == null ? "" : Math.abs(r - br) < 0.002 ? "和大盤差不多" : r > br ? "贏過大盤" : "輸給大盤";
+      else if (r != null) verdict = r < 0 ? "賣得好：之後跌了" : "賣早了：之後又漲";
       return `<tr><td class="nowrap">${md(t.date)}</td><td class="${t.side === "buy" ? "up" : "down"} nowrap">${SIDE[t.side]}</td>
-        <td>${esc(t.name)}${t.note ? `<br><small>${esc(t.note)}</small>` : ""}</td><td class="r ${sign(r)}">${pct(r, 1)}</td><td class="r ${sign(br)}">${pct(br, 1)}</td><td class="nowrap">${esc(verdict)}</td></tr>`;
-    }).join("") + `</tbody></table></div><p class="card-note">「之後漲跌」用成交價和最新報價計算，不含股利與手續費。</p>`;
+        <td class="main">${esc(t.name)}${t.note ? `<br><small>${esc(t.note)}</small>` : ""}</td><td class="r ${sign(r)}" data-label="之後漲跌">${pct(r, 1)}</td><td class="r ${sign(br)}" data-label="同期 0050">${pct(br, 1)}</td><td class="nowrap verdict-cell">${esc(verdict)}</td></tr>`;
+    }).join("") + `</tbody></table></div><p class="card-note">個股和 0050 都從成交那天的收盤價算到最新報價，基準一樣才公平；不含股利與手續費。</p>`;
 }
 
 // 下單

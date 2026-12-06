@@ -342,6 +342,19 @@ main { outline: none; }
 .table .r { text-align: right; }
 .table td.nowrap { white-space: nowrap; }
 .table small { color: var(--label-2); font-size: 13px; }
+/* 手機上表格每一列變成一張小卡：名稱與理由一整行，其他欄位變成「標籤 數值」 */
+@media (max-width: 600px) {
+  .stack-sm thead { display: none; }
+  .stack-sm, .stack-sm tbody { display: block; }
+  .stack-sm tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 12px 0; border-bottom: 1px solid var(--sep-soft); }
+  .stack-sm tr:last-child { border-bottom: 0; }
+  .stack-sm td { display: block; border: 0; padding: 0; text-align: left; }
+  .stack-sm td.main, .stack-sm td.note { flex: 1 0 100%; order: -1; font-weight: 600; }
+  .stack-sm td.note { order: 0; font-weight: 400; }
+  .stack-sm td.main small { font-weight: 400; }
+  .stack-sm td[data-label]::before { content: attr(data-label) " "; color: var(--label-2); font-size: 12.5px; font-weight: 400; }
+  .stack-sm .verdict-cell { font-weight: 600; }
+}
 .sub-title { font-size: 15px; font-weight: 600; margin: 24px 0 8px; }
 .sub-title:first-child { margin-top: 0; }
 
