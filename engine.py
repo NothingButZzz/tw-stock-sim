@@ -1,7 +1,7 @@
 """模擬交易引擎：網站跟命令列共用這一份邏輯。
 
 規則（跟真實世界一樣，不能偷看未來）：
-  - 所有下單都是「預約單」，在下一個交易日的開盤價成交
+  - 所有下單都是「預約單」，選開盤（9:00）或收盤（13:30）成交：在那個時間之前下的單用當天的價格，之後下的等下一個交易日
   - 每次成交照台股規則扣手續費、證交稅
   - 除息日自動把股利匯進現金（股利 >= 2 萬元扣 2.11% 二代健保）
   - 帳戶：AI（模型自己操作）、每位玩家各一本（config.PLAYERS，自己下單）、0050（第一天全部買 0050 放著）
@@ -16,7 +16,7 @@ import pandas as pd
 import config as C
 import data
 import model
-from ledger import Account, load_state, save_state, name_of, commission, sell_tax
+from ledger import Account, load_state, save_state, name_of, commission, sell_tax, CUTOFF, AT_LABEL
 
 LOCK = threading.RLock()
 assert not {"ai", "bench"} & set(C.PLAYERS), "玩家的 key 不能叫 ai 或 bench"
@@ -127,7 +127,8 @@ def _advance(st):
         codes |= set(a.d["positions"]) | {o["code"] for o in a.d["pending"]}
     last = pd.Timestamp(st["last_processed"])
     raw = data.raw_prices(sorted(codes), start=(last - pd.Timedelta(days=15)).date())
-    opens, closes = raw["Open"], raw["Close"].ffill()
+    opens, closes_raw = raw["Open"], raw["Close"]
+    closes = closes_raw.ffill()  # 算市值用：停牌的股票沿用前一天收盤價
     new_days = [d for d in closes.index if d > last]
     if not new_days:
         return
@@ -149,7 +150,10 @@ def _advance(st):
                     if day == d:
                         a.dividend(ds, c, float(dps))
             op = {c: float(v) for c, v in opens.loc[d].dropna().items() if v > 0}
-            a.fill_pending(ds, op)
+            a.fill_pending(ds, op, "open")
+            # 收盤單用當天真的收盤價；停牌（沒有收盤價）的單留到下一天
+            cl = {c: float(v) for c, v in closes_raw.loc[d].dropna().items() if v > 0}
+            a.fill_pending(ds, cl, "close")
             a.mark(ds, {c: float(v) for c, v in closes.loc[d].dropna().items()})
         if st["ai"]["days_since_rebalance"] is not None:
             st["ai"]["days_since_rebalance"] += 1
@@ -219,9 +223,12 @@ def _ai_decide(st):
 
 
 # ---------------------------------------------------------------- 手動下單
-def place_order(side, code, shares, note="", account="me"):
+def place_order(side, code, shares, note="", account="me", at="open", when=None):
+    """排一張預約單，回傳一句「大概什麼時候成交」。when：下單時間（有時區的 datetime，預設現在）。"""
     if account not in C.PLAYERS:
         raise ValueError(f"沒有這本存摺：{account}")
+    if at not in CUTOFF:
+        raise ValueError("成交時間只能選開盤（open）或收盤（close）")
     code = str(code).strip().upper().replace(".TWO", "").replace(".TW", "")
     if not re.fullmatch(r"\d{4,6}[A-Z]?", code):
         raise ValueError(f"股票代號格式不對：{code}")
@@ -235,8 +242,17 @@ def place_order(side, code, shares, note="", account="me"):
         a = Account(st["accounts"][account])
         if side == "sell" and a.d["positions"].get(code, 0) < shares:
             raise ValueError(f"{C.PLAYERS[account]['label']}只有 {a.d['positions'].get(code, 0)} 股 {name_of(code)}")
-        a.queue(side, code, shares=shares, note=note)
+        a.queue(side, code, shares=shares, note=note, at=at, when=when)
         save_state(st)
+        return fill_hint(a.d["pending"][-1], st["last_processed"])
+
+
+def fill_hint(o, last_processed):
+    """跟下單的人說這張單大概什麼時候成交（不知道國定假日，遇到休市會順延）。"""
+    at, day, t = o.get("at", "open"), o["placed"], o.get("placed_time")
+    if dt.date.fromisoformat(day).weekday() < 5 and t and t < CUTOFF[at] and last_processed < day:
+        return f"今天（{int(day[5:7])}/{int(day[8:])}）的{AT_LABEL[at]}成交（今天休市就順延）"
+    return f"下一個交易日的{AT_LABEL[at]}成交"
 
 
 def cancel_order(order_id, accounts=("me",)):

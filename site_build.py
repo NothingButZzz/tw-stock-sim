@@ -196,6 +196,15 @@ def order_rights(author, owner):
     return False, mine
 
 
+def issue_time():
+    """下單時間 = issue 開出來的時間（GitHub 給的 UTC 時間，使用者改不了）；沒有就用現在。
+    Actions 排隊慢幾分鐘也不會讓人吃虧，而且那時候當天的開盤／收盤價還沒出來。"""
+    s = os.environ.get("ISSUE_CREATED", "").strip()
+    if not s:
+        return None
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(data.TPE)
+
+
 def handle_order():
     author, owner = os.environ.get("ISSUE_AUTHOR", ""), os.environ.get("REPO_OWNER", "")
     body = os.environ.get("ISSUE_BODY", "")
@@ -216,10 +225,12 @@ def handle_order():
                     raise ValueError(f"沒有這本玩家存摺：{acct}")
                 raise ValueError(f"你只能幫自己的存摺（{C.PLAYERS[allowed[0]]['label']}）下單。"
                                  "請在網站「我的帳戶」上方切換到自己的存摺再送一次。")
+            at = str(cmd.get("at") or "open")
             engine.update()  # 先把帳本推進到最新（例如賣出前確認持股）
-            engine.place_order(act, cmd.get("code", ""), cmd.get("shares", 0), cmd.get("note", ""), account=acct)
+            hint = engine.place_order(act, cmd.get("code", ""), cmd.get("shares", 0), cmd.get("note", ""),
+                                      account=acct, at=at, when=issue_time())
             msg = (f"✅ 已收到「{C.PLAYERS[acct]['label']}」的預約單：{'買進' if act == 'buy' else '賣出'} "
-                   f"{name_of(str(cmd['code']))}（{cmd['code']}）{int(cmd['shares']):,} 股。下一個交易日開盤成交。")
+                   f"{name_of(str(cmd['code']))}（{cmd['code']}）{int(cmd['shares']):,} 股。{hint}。")
         elif act == "cancel":
             oid = str(cmd.get("id", ""))
             if not re.fullmatch(r"[0-9a-f]{6,12}", oid):

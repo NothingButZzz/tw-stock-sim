@@ -18,6 +18,8 @@ const md = (iso) => (iso ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}` : "—");
 const ymd = (iso) => (iso ? `${iso.slice(0, 4)}/${+iso.slice(5, 7)}/${+iso.slice(8, 10)}` : "—");
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SIDE = { buy: "買進", sell: "賣出", "buy-rejected": "買進失敗", "sell-rejected": "賣出失敗" };
+const AT = { open: "開盤", close: "收盤" };
+const atOf = (o) => (o.at === "close" ? "close" : "open");
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -316,17 +318,18 @@ function holdingsHTML(a) {
 }
 function pendingHTML(a, cancellable) {
   if (!a.pending.length) return "";
-  return `<h3 class="sub-title">等待成交的預約單</h3><div class="table-wrap"><table class="table stack-sm"><thead><tr><th>動作</th><th>股票</th><th class="r">數量</th><th>理由</th>${cancellable ? "<th></th>" : ""}</tr></thead><tbody>` +
+  return `<h3 class="sub-title">等待成交的預約單</h3><div class="table-wrap"><table class="table stack-sm"><thead><tr><th>動作</th><th>股票</th><th class="r">數量</th><th>成交</th><th>理由</th>${cancellable ? "<th></th>" : ""}</tr></thead><tbody>` +
     a.pending.map((o) => `<tr><td class="${o.side === "buy" ? "up" : "down"} nowrap">${SIDE[o.side]}</td><td class="nowrap main">${esc(o.name)} <small>${esc(o.code)}</small></td>
       <td class="r nowrap" data-label="數量">${o.shares ? money(o.shares) + " 股" : o.value === "all" ? "全部現金" : "約 " + money(o.value) + " 元"}</td>
+      <td class="nowrap" data-label="成交">${AT[atOf(o)]}</td>
       <td class="note"><small>${esc(o.note)}</small></td>${cancellable ? `<td class="nowrap"><a target="_blank" rel="noopener" href="${issueURL(`取消預約單 ${o.id}`, { action: "cancel", id: o.id }, `取消：${SIDE[o.side]} ${o.name} ${o.shares} 股`)}">取消</a></td>` : ""}</tr>`).join("") +
-    `</tbody></table></div><p class="card-note">下一個交易日開盤價成交。</p>`;
+    `</tbody></table></div><p class="card-note">開盤單用 9:00 開盤價、收盤單用 13:30 收盤價成交；在那個時間之後才下的單，等下一個交易日。</p>`;
 }
 function tradesHTML(a) {
   if (!a.trades.length) return `<p class="card-note">還沒有交易紀錄。</p>`;
   return `<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>日期</th><th>動作</th><th>股票</th><th class="r">股數</th><th class="r">價格</th><th class="r">手續費＋稅</th><th class="r">實現損益</th></tr></thead><tbody>` +
     a.trades.map((t) => `<tr><td class="nowrap">${md(t.date)}</td><td class="${t.side.startsWith("buy") ? "up" : "down"} nowrap">${SIDE[t.side]}</td>
-      <td class="main">${esc(t.name)}${t.note ? `<br><small>${esc(t.note)}</small>` : ""}</td><td class="r" data-label="股數">${money(t.shares)}</td><td class="r" data-label="價格">${price(t.price)}</td>
+      <td class="main">${esc(t.name)}${t.note ? `<br><small>${esc(t.note)}</small>` : ""}</td><td class="r" data-label="股數">${money(t.shares)}</td><td class="r nowrap" data-label="價格">${price(t.price)} <small>${AT[atOf(t)]}</small></td>
       <td class="r" data-label="手續費＋稅">${money(t.fee + t.tax)}</td><td class="r ${sign(t.realized_pnl || 0)}" data-label="實現損益">${t.realized_pnl != null ? signed(t.realized_pnl) : "—"}</td></tr>`).join("") +
     `</tbody></table></div>` + (a.income.length ? `<h3 class="sub-title">股利與分割</h3><div class="table-wrap"><table class="table"><tbody>` +
     a.income.map((x) => `<tr><td class="nowrap">${md(x.date)}</td><td>${esc(x.name)}</td><td>${x.type === "dividend" ? `每股 ${x.per_share} 元 × ${money(x.shares)} 股` : `1 股變 ${x.ratio} 股`}</td>
@@ -372,16 +375,18 @@ function renderOverview() {
   } else {
     const pend = keys.reduce((n, k) => n + A[k].pending.length, 0);
     $("#equityEmptyText").textContent = pend
-      ? `已經有 ${pend} 張預約單在排隊，下一個交易日開盤成交，當天 16:17 結算後就會開始畫線。`
-      : "預約單在下一個交易日開盤成交，當天 16:17 結算後，這裡就會開始畫線。";
+      ? `已經有 ${pend} 張預約單在排隊，成交那天的 16:17 結算後就會開始畫線。`
+      : "預約單成交那天的 16:17 結算後，這裡就會開始畫線。";
   }
 
   // 接下來
-  const pendOf = (k) => A[k].pending.length;
-  const totalPend = keys.reduce((n, k) => n + pendOf(k), 0);
   const d = S.config.days_to_rebalance;
   const items = [];
-  if (totalPend) items.push(["下個開盤", `${totalPend} 張預約單成交`, keys.filter(pendOf).map((k) => `${shortOf(k)}：${pendOf(k)} 張`).join("・") + "，用開盤價成交"]);
+  for (const [at, when] of [["open", "下個開盤 9:00"], ["close", "下個收盤 13:30"]]) {
+    const pendOf = (k) => A[k].pending.filter((o) => atOf(o) === at).length;
+    const n = keys.reduce((s, k) => s + pendOf(k), 0);
+    if (n) items.push([when, `${n} 張預約單成交`, keys.filter(pendOf).map((k) => `${shortOf(k)}：${pendOf(k)} 張`).join("・") + `，用${AT[at]}價成交`]);
+  }
   items.push(["每天 16:17", "自動結算", `成交、配息、更新 ${keys.length} 本存摺。上次結算：${md(S.last_processed)}`]);
   items.push([d === null ? "第一次" : d === 0 ? "下次結算" : `${d} 個交易日後`, "AI 重新選股", `每 ${S.config.rebalance} 個交易日一次`]);
   items.push(["盤中", "每 30 分鐘更新報價", "GitHub 排程有時會晚幾分鐘"]);
@@ -525,7 +530,7 @@ function renderAI() {
 }
 
 // ================================================================ 我的帳戶
-const ORDER_HELP = "按下後會打開已經填好的 GitHub 頁面，按綠色的 <strong>Create</strong> 就送出了（要先登入 GitHub）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。";
+const ORDER_HELP = "按下後會打開已經填好的 GitHub 頁面，按綠色的 <strong>Create</strong> 就送出了（要先登入 GitHub）。大約 1–3 分鐘處理完，照你選的時間成交。";
 function renderMe() {
   const k = curPlayer(), a = S.accounts[k], pl = playerOf(k);
   if (renderedPlayer && renderedPlayer !== k) $("#orderMsg").textContent = "";
@@ -534,7 +539,7 @@ function renderMe() {
   $("#h-me").textContent = a.label;
   $("#meSub").textContent = `總值 ${money(a.value)} 元・現金 ${money(a.cash)} 元・持股 ${a.positions.length} 檔・${pct(a.pnl_pct)}`;
   $("#orderHelp").innerHTML = pl?.github
-    ? `按下後會打開已經填好的 GitHub 頁面。用 GitHub 帳號 <strong>${esc(pl.github)}</strong> 登入，按綠色的 <strong>Create</strong> 就送出了（repo 擁有者也可以代送）。大約 1–3 分鐘處理完，下一個交易日開盤價成交。`
+    ? `按下後會打開已經填好的 GitHub 頁面。用 GitHub 帳號 <strong>${esc(pl.github)}</strong> 登入，按綠色的 <strong>Create</strong> 就送出了（repo 擁有者也可以代送）。大約 1–3 分鐘處理完，照你選的時間成交。`
     : ORDER_HELP;
   $("#meAlloc").innerHTML = allocHTML(a, colorOf(k));
   $("#meHoldings").innerHTML = holdingsHTML(a);
@@ -584,14 +589,25 @@ function resolveCode(input) {
 }
 function readOrder() {
   const f = $("#orderForm");
-  return { side: f.side.value, code: resolveCode(f.code.value), raw: f.code.value.trim(), shares: Math.floor(+f.shares.value), note: f.note.value.trim().slice(0, 300) };
+  return { side: f.side.value, at: f.at.value === "close" ? "close" : "open", code: resolveCode(f.code.value), raw: f.code.value.trim(), shares: Math.floor(+f.shares.value), note: f.note.value.trim().slice(0, 300) };
+}
+// 現在送出的話，哪一天成交：截止時間（開盤 9:00、收盤 13:30）之前送出用當天的價格，之後等下一個交易日。
+// 網站不知道國定假日，遇到休市會順延；實際以 GitHub 收到單的時間為準。
+function fillWhen(at) {
+  const t = tpeNow(), cutoff = at === "close" ? 13 * 60 + 30 : 9 * 60;
+  const lab = at === "close" ? "13:30 收盤價" : "9:00 開盤價";
+  if (!["Sat", "Sun"].includes(t.wd) && t.hm < cutoff) return `現在送出：今天 ${lab}成交（今天休市就順延）。`;
+  const d = new Date(t.date + "T00:00:00Z");
+  do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return `現在送出：${md(d.toISOString().slice(0, 10))}（週${"日一二三四五六"[d.getUTCDay()]}）${lab}成交，遇到休市順延。`;
 }
 function estimate() {
   const o = readOrder(), box = $("#estimate");
   $("#orderError").textContent = "";
+  $("#atHint").textContent = fillWhen(o.at);
   if (!o.code || !(o.shares > 0)) { box.innerHTML = ""; return; }
   const q = Q[o.code], name = nameOf(o.code);
-  if (!q) { box.innerHTML = `${esc(name)}：沒有最新報價，成交時用開盤價計算。`; return; }
+  if (!q) { box.innerHTML = `${esc(name)}：沒有最新報價，成交時用${AT[o.at]}價計算。`; return; }
   const amt = o.shares * q.price, fee = feeOf(amt);
   const tax = o.side === "sell" ? Math.floor(amt * (o.code.startsWith("00") ? S.config.tax_etf : S.config.tax_stock)) : 0;
   const me = S.accounts[curPlayer()], held = me.positions.find((p) => p.code === o.code)?.shares || 0;
@@ -612,7 +628,8 @@ function submitOrder(ev) {
   err.textContent = "";
   const name = nameOf(o.code);
   const who = k === "me" ? "" : shortOf(k) + "：";
-  const url = issueURL(`${who}${SIDE[o.side]} ${name} ${o.shares} 股`, { action: o.side, account: k, code: o.code, shares: o.shares, note: o.note }, `${who}${SIDE[o.side]} ${name}（${o.code}）${o.shares} 股`);
+  const url = issueURL(`${who}${SIDE[o.side]} ${name} ${o.shares} 股（${AT[o.at]}）`, { action: o.side, account: k, at: o.at, code: o.code, shares: o.shares, note: o.note },
+    `${who}${SIDE[o.side]} ${name}（${o.code}）${o.shares} 股，${AT[o.at]}成交`);
   window.open(url, "_blank", "noopener");
   const track = `https://github.com/${S.repo}/issues?q=${encodeURIComponent("is:issue [模擬]")}`;
   $("#orderMsg").innerHTML = `已打開 GitHub。按 <b>Create</b> 送出後，大約 1–3 分鐘處理完，這裡會出現在「等待成交的預約單」。<a href="${track}" target="_blank" rel="noopener">查看處理進度 ›</a>`;
@@ -916,7 +933,7 @@ function accountSummary() {
     const a = A[k];
     lines.push(`\n【${a.label}】總值 ${money(a.value)} 元（${pct(a.pnl_pct)}），現金 ${money(a.cash)} 元`);
     for (const p of a.positions) lines.push(`- ${p.name}(${p.code}) ${p.shares} 股，成本 ${p.cost}，現價 ${p.price}，市值 ${money(p.value)}，損益 ${pct(p.pnl_pct)}`);
-    for (const o of a.pending) lines.push(`- 預約單：${SIDE[o.side]} ${o.name} ${o.shares ? o.shares + " 股" : "約 " + o.value + " 元"}${o.note ? "（理由：" + o.note + "）" : ""}`);
+    for (const o of a.pending) lines.push(`- 預約單：${SIDE[o.side]} ${o.name} ${o.shares ? o.shares + " 股" : "約 " + o.value + " 元"}，${AT[atOf(o)]}成交${o.note ? "（理由：" + o.note + "）" : ""}`);
     if (playerOf(k)) for (const t of a.trades.slice(0, 5)) if (t.note) lines.push(`- 最近交易 ${t.date} ${SIDE[t.side]} ${t.name}，理由：${t.note}`);
   }
   const picks = (S.ai.picks || []).filter((p) => p.chosen).map((p) => p.name).join("、");
