@@ -1,126 +1,202 @@
 {
  "created": "2026-12-06 06:47",
  "start_date": "2026-12-04",
- "last_processed": "2026-12-04",
+ "last_processed": "2026-12-07",
  "accounts": {
   "ai": {
    "label": "AI 帳戶",
-   "cash": 1000000,
-   "positions": {},
-   "cost": {},
+   "cash": 218086.5,
+   "positions": {
+    "1303": 783,
+    "2059": 28,
+    "3661": 47,
+    "3008": 46
+   },
+   "cost": {
+    "1303": 252.71583652618136,
+    "2059": 6880.857142857143,
+    "3661": 4183.553191489362,
+    "3008": 4233.608695652174
+   },
    "pending": [
-    {
-     "side": "buy",
-     "code": "1303",
-     "shares": null,
-     "value": 198000,
-     "note": "進入前 5 名，目標約 198,000 元"
-    },
-    {
-     "side": "buy",
-     "code": "2059",
-     "shares": null,
-     "value": 198000,
-     "note": "進入前 5 名，目標約 198,000 元"
-    },
-    {
-     "side": "buy",
-     "code": "3661",
-     "shares": null,
-     "value": 198000,
-     "note": "進入前 5 名，目標約 198,000 元"
-    },
     {
      "side": "buy",
      "code": "2327",
      "shares": null,
      "value": 198000,
      "note": "進入前 5 名，目標約 198,000 元"
-    },
-    {
-     "side": "buy",
-     "code": "3008",
-     "shares": null,
-     "value": 198000,
-     "note": "進入前 5 名，目標約 198,000 元"
     }
    ],
-   "trades": [],
+   "trades": [
+    {
+     "date": "2026-12-07",
+     "side": "buy",
+     "code": "1303",
+     "name": "南亞",
+     "shares": 783,
+     "price": 252.5,
+     "fee": 169,
+     "tax": 0,
+     "note": "進入前 5 名，目標約 198,000 元",
+     "at": "open"
+    },
+    {
+     "date": "2026-12-07",
+     "side": "buy",
+     "code": "2059",
+     "name": "川湖",
+     "shares": 28,
+     "price": 6875.0,
+     "fee": 164,
+     "tax": 0,
+     "note": "進入前 5 名，目標約 198,000 元",
+     "at": "open"
+    },
+    {
+     "date": "2026-12-07",
+     "side": "buy",
+     "code": "3661",
+     "name": "世芯-KY",
+     "shares": 47,
+     "price": 4180.0,
+     "fee": 167,
+     "tax": 0,
+     "note": "進入前 5 名，目標約 198,000 元",
+     "at": "open"
+    },
+    {
+     "date": "2026-12-07",
+     "side": "buy",
+     "code": "3008",
+     "name": "大立光",
+     "shares": 46,
+     "price": 4230.0,
+     "fee": 166,
+     "tax": 0,
+     "note": "進入前 5 名，目標約 198,000 元",
+     "at": "open"
+    }
+   ],
    "income": [],
-   "equity": []
+   "equity": [
+    {
+     "date": "2026-12-07",
+     "value": 968022
+    }
+   ]
   },
   "me": {
    "label": "我的帳戶",
-   "cash": 1000000,
-   "positions": {},
-   "cost": {},
-   "pending": [
+   "cash": 955946.0,
+   "positions": {
+    "2884": 1100
+   },
+   "cost": {
+    "2884": 40.04909090909091
+   },
+   "pending": [],
+   "trades": [
     {
-     "id": "84992fc4",
+     "date": "2026-12-07",
      "side": "buy",
      "code": "2884",
+     "name": "玉山金",
      "shares": 100,
-     "value": null,
+     "price": 40.0,
+     "fee": 20,
+     "tax": 0,
      "note": "因為現在是最一開始投資的時候，所以我希望我能先選那種市場上沒有變動太大但是仍有漲幅的公司",
-     "placed": "2026-12-06"
+     "at": "open"
     },
     {
-     "id": "8a4070bf",
+     "date": "2026-12-07",
      "side": "buy",
      "code": "2884",
+     "name": "玉山金",
      "shares": 1000,
-     "value": null,
+     "price": 40.0,
+     "fee": 34,
+     "tax": 0,
      "note": "之前買的時候買太少了，我想要買多一點",
-     "placed": "2026-12-06"
+     "at": "open"
     }
    ],
-   "trades": [],
    "income": [],
-   "equity": []
+   "equity": [
+    {
+     "date": "2026-12-07",
+     "value": 998131
+    }
+   ]
   },
   "p2": {
    "label": "玩家 2",
-   "cash": 1000000,
-   "positions": {},
-   "cost": {},
-   "pending": [
+   "cash": 695741.0,
+   "positions": {
+    "6669": 200
+   },
+   "cost": {
+    "6669": 1521.295
+   },
+   "pending": [],
+   "trades": [
     {
-     "id": "f3591eb8",
+     "date": "2026-12-07",
      "side": "buy",
      "code": "6669",
+     "name": "緯穎",
      "shares": 200,
-     "value": null,
+     "price": 1520.0,
+     "fee": 259,
+     "tax": 0,
      "note": "",
-     "placed": "2026-12-06"
+     "at": "open"
     }
    ],
-   "trades": [],
    "income": [],
-   "equity": [],
+   "equity": [
+    {
+     "date": "2026-12-07",
+     "value": 983741
+    }
+   ],
    "joined": "2026-12-04"
   },
   "bench": {
    "label": "買 0050 放著",
-   "cash": 1000000,
-   "positions": {},
-   "cost": {},
-   "pending": [
+   "cash": 86.31620025634766,
+   "positions": {
+    "0050": 10617
+   },
+   "cost": {
+    "0050": 94.18043550906505
+   },
+   "pending": [],
+   "trades": [
     {
+     "date": "2026-12-07",
      "side": "buy",
      "code": "0050",
-     "shares": null,
-     "value": "all",
+     "name": "元大台灣50",
+     "shares": 10617,
+     "price": 94.1,
+     "fee": 854,
+     "tax": 0,
      "note": "對照組：全部買進放著",
-     "id": "128da2f3"
+     "at": "open"
     }
    ],
-   "trades": [],
    "income": [],
-   "equity": []
+   "equity": [
+    {
+     "date": "2026-12-07",
+     "value": 973134
+    }
+   ]
   }
  },
  "ai": {
-  "days_since_rebalance": 0,
+  "days_since_rebalance": 1,
   "pipeline": [
    {
     "key": "fetch",
@@ -174,9 +250,9 @@
     "key": "fill",
     "title": "下一個交易日開盤成交",
     "desc": "等到下一個交易日開盤價出來，預約單才會成交",
-    "status": "running",
-    "time": "2026-12-06 07:17",
-    "detail": "等下一個交易日開盤"
+    "status": "done",
+    "time": "2026-12-08 05:51",
+    "detail": "已在 2026-12-07 前成交"
    }
   ],
   "picks": [
@@ -716,8 +792,8 @@
  },
  "status": {
   "busy": false,
-  "message": "已更新到 2026-12-04",
+  "message": "已更新到 2026-12-07",
   "error": "",
-  "updated_at": "2026-12-06 19:49"
+  "updated_at": "2026-12-08 05:51"
  }
 }
