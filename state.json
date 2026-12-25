@@ -262,7 +262,19 @@
    "cost": {
     "2884": 40.04909090909091
    },
-   "pending": [],
+   "pending": [
+    {
+     "id": "3670483f",
+     "side": "buy",
+     "code": "3661",
+     "shares": 100,
+     "value": null,
+     "note": "",
+     "at": "open",
+     "placed": "2026-12-25",
+     "placed_time": "21:16"
+    }
+   ],
    "trades": [
     {
      "date": "2026-12-07",
@@ -1150,6 +1162,6 @@
   "busy": false,
   "message": "已更新到 2026-12-24",
   "error": "",
-  "updated_at": "2026-12-25 16:32"
+  "updated_at": "2026-12-25 21:17"
  }
 }
