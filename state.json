@@ -358,7 +358,19 @@
    "cost": {
     "6669": 1521.295
    },
-   "pending": [],
+   "pending": [
+    {
+     "id": "24fb4878",
+     "side": "buy",
+     "code": "2454",
+     "shares": 100,
+     "value": null,
+     "note": "IC設計",
+     "at": "open",
+     "placed": "2026-12-25",
+     "placed_time": "16:31"
+    }
+   ],
    "trades": [
     {
      "date": "2026-12-07",
@@ -1138,6 +1150,6 @@
   "busy": false,
   "message": "已更新到 2026-12-24",
   "error": "",
-  "updated_at": "2026-12-25 16:31"
+  "updated_at": "2026-12-25 16:32"
  }
 }
