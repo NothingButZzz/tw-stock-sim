@@ -1,7 +1,7 @@
 {
  "created": "2026-12-06 06:47",
  "start_date": "2026-12-04",
- "last_processed": "2026-12-30",
+ "last_processed": "2026-12-31",
  "accounts": {
   "ai": {
    "label": "AI 帳戶",
@@ -264,6 +264,10 @@
     {
      "date": "2026-12-30",
      "value": 897920
+    },
+    {
+     "date": "2026-12-31",
+     "value": 896102
     }
    ]
   },
@@ -386,33 +390,25 @@
     {
      "date": "2026-12-30",
      "value": 982134
+    },
+    {
+     "date": "2026-12-31",
+     "value": 986689
     }
    ]
   },
   "p2": {
    "label": "玩家 2",
-   "cash": 339437.0,
+   "cash": 498821.0,
    "positions": {
-    "6669": 200,
+    "6669": 100,
     "2454": 100
    },
    "cost": {
     "6669": 1521.295,
     "2454": 3563.04
    },
-   "pending": [
-    {
-     "id": "93aa8ce9",
-     "side": "sell",
-     "code": "6669",
-     "shares": 100,
-     "value": null,
-     "note": "",
-     "at": "open",
-     "placed": "2026-12-30",
-     "placed_time": "23:28"
-    }
-   ],
+   "pending": [],
    "trades": [
     {
      "date": "2026-12-07",
@@ -437,6 +433,19 @@
      "tax": 0,
      "note": "IC設計",
      "at": "open"
+    },
+    {
+     "date": "2026-12-31",
+     "side": "sell",
+     "code": "6669",
+     "name": "緯穎",
+     "shares": 100,
+     "price": 1600.0,
+     "fee": 136,
+     "tax": 480,
+     "note": "",
+     "at": "open",
+     "realized_pnl": 7254
     }
    ],
    "income": [],
@@ -508,6 +517,10 @@
     {
      "date": "2026-12-30",
      "value": 1041437
+    },
+    {
+     "date": "2026-12-31",
+     "value": 1030821
     }
    ],
    "joined": "2026-12-04"
@@ -605,12 +618,16 @@
     {
      "date": "2026-12-30",
      "value": 971542
+    },
+    {
+     "date": "2026-12-31",
+     "value": 965172
     }
    ]
   }
  },
  "ai": {
-  "days_since_rebalance": 3,
+  "days_since_rebalance": 4,
   "pipeline": [
    {
     "key": "fetch",
@@ -1226,8 +1243,8 @@
  },
  "status": {
   "busy": false,
-  "message": "已更新到 2026-12-30",
+  "message": "已更新到 2026-12-31",
   "error": "",
-  "updated_at": "2027-01-01 02:15"
+  "updated_at": "2027-01-02 00:40"
  }
 }
